@@ -1,6 +1,6 @@
 # red-crash contest system design
 
-Dec 12, 2026 · @Brian Erickson
+Dec 12, 2026, updated Dec 14 · @Brian Erickson
 
 ## Goal and constraints
 
@@ -34,7 +34,7 @@ Three physical points shape the rest of the design:
 - **Head:** the OAK-D rides a pan-tilt with LewanSoul bus servos, run from a BusLinker v2.5 board with your existing driver, mounted above the arm so it can look over the arm at the can and tilt down to watch the grasp. The stereo camera gimbal stays off red-crash.
 - **Arm power:** the arm's 12 V rail runs direct from the fused 3S battery. A full pack is 12.6 V, which you've confirmed the 12 V servos handle.
 
-The rest of the base comes from the red-crash repo (jazzy branch, last commit Oct 31): a RoboClaw on USB drives the two motors with quadrature encoders and publishes odometry, the OAK-D's built-in IMU is switched on, audio is a ReSpeaker mic and speaker, and an 8BitDo Pro 3 controller drives the robot through its 2.4 GHz USB receiver. The lidar on the robot won't be used for the contest.
+The rest of the base comes from the red-crash repo (jazzy branch, last commit Oct 31): a RoboClaw on USB drives the two motors with quadrature encoders and publishes odometry, the OAK-D's built-in IMU is switched on, audio is a ReSpeaker mic and speaker, and an 8BitDo Pro 3 controller drives the robot through its 2.4 GHz USB receiver. red-crash has no lidar.
 
 ## Arm camera decision
 
@@ -99,11 +99,13 @@ A Steam Deck or the Meta Quest can join as an operator station for monitoring an
 
 ## Open questions
 
-These are the facts the diagrams leave dashed or assume; settle them before the arm arrives on the robot.
+These are the facts the diagrams leave dashed or assume. Each piece comes up on the bench first (see [work-plan.md](work-plan.md)), so most of these only need settling before integration on red-crash.
 
-- [ ] **Arm mount and deck height:** where on the deck and how high. From the joint limits in the official SO-101 URDF (my calculation, ignoring collisions and the weight of a can), the gripper's tool point reaches about 42 cm out at the height of the mounting surface, about 34 cm out at 15 cm below it, and about 27 cm out at 20 cm below it, and no lower than about 22 cm below. Real usable reach will be shorter. The next number needed is red-crash's deck height above the floor.
+- [ ] **Arm mount and deck height:** where on the deck and how high. From the joint limits in the official SO-101 URDF (my calculation, ignoring collisions and the weight of a can), the gripper's tool point reaches about 42 cm out at the height of the mounting surface, about 34 cm out at 15 cm below it, and about 27 cm out at 20 cm below it, and no lower than about 22 cm below. Real usable reach will be shorter. A stock goBILDA BeeLine with 120 mm wheels has its deck top at about 84 mm (goBILDA drawing); red-crash is modified, so the next number needed is a tape-measured deck height.
 - [ ] **ToF sensors:** a palm sensor for grasp range and one or two on the bumper for the blind spot? If so, which sensor, and does it wire to the arm's ESP32 or to its own small board?
 - [ ] **Pi and RoboClaw power:** how the Orange Pi 5B and the RoboClaw are fed from the 3S pack.
 - [ ] **Finding the trash can:** the robot uses the real can in the corner, never one it carries. Find it by an AprilTag, a color band or its known corner position.
 - [ ] **Kill switch on the robot:** low priority; the 8BitDo covers it for now.
-- [ ] **Pan-tilt driver on ROS 2:** bus-servo was described as a ROS 1 node for LewanSoul LX-16A servos that ran under Noetic. Decided Dec 12: port it to Jazzy.
+- [ ] **Pan-tilt driver on ROS 2:** bus-servo was described as a ROS 1 node for LewanSoul LX-16A servos that ran under Noetic. Decided Dec 12: port it to Jazzy. This is the next piece of work, with can detection.
+- [ ] **Pan-tilt driver shape:** should the pan-tilt driver be compatible with the arm's driver (nerd-servo-buddy's ros2_control plugin)? Same shape would give the pan and tilt joints the same controllers, joint states and TF path as the arm; a straight port of the existing node is less work. The LX-16A speaks a different bus protocol from the arm's Feetech servos either way. Brian is weighing it (Dec 14).
+- [ ] **Base wheels:** keep the two-wheel drive or move to omni wheels. Settle before the arm mount, since the mount depends on the base.
