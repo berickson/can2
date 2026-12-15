@@ -1,6 +1,6 @@
 # red-crash contest work plan
 
-Dec 14, 2026 · @Brian Erickson
+Dec 14, 2026, updated Dec 15 · @Brian Erickson
 
 Everything left between today and a full-scoring run on Saturday, March 13, 2027, in the order to do it. The design is in [system-design.md](system-design.md), the arm details in [arm-build-plan.md](arm-build-plan.md) and the rules in [contest-rules.md](contest-rules.md).
 
@@ -20,8 +20,13 @@ red-crash is a working robot, so this is a set of mods, not a new build. Each pi
 
 ### 1. Pan-tilt camera (bench, next)
 
-- [ ] Mount the OAK-D on the LX-16A pan-tilt, if it isn't already.
-- [ ] Port the bus-servo driver (ROS 1, LewanSoul LX-16A on the BusLinker v2.5) to ROS 2 Jazzy: pan and tilt position commands with readback. Open: whether to make it compatible with the arm's driver (see [system-design.md](system-design.md#open-questions)).
+Decided Dec 15: the pan-tilt moves from the LewanSoul servos on the BusLinker to STS3215 servos on a second nerd-servo-buddy board, with the same firmware and ROS 2 driver as the arm. 12 V STS3215s and a second ESP32 servo driver board are on order.
+
+- [ ] Bench tests now with the two 7.4 V STS3215s on a 7.4 V supply and the current servo-buddy board.
+- [ ] Design and print a pan-tilt around the STS3215 form factor.
+- [ ] When the order arrives: flash servo-buddy on the second board, set the pan and tilt servo IDs, and switch to the 12 V servos on the 3S rail.
+- [ ] Mount the OAK-D on the new pan-tilt.
+- [ ] Bring the pan and tilt joints up through the servo-buddy ROS 2 driver: position commands with readback.
 - [ ] Publish pan and tilt joint states with a small URDF for the head, so the camera's frame follows the head in TF.
 - [ ] Check the camera-to-head transform against a can at a measured spot.
 
@@ -109,7 +114,6 @@ red-crash is a working robot, so this is a set of mods, not a new build. Each pi
 
 All yours; details in [system-design.md](system-design.md#open-questions).
 
-- Pan-tilt driver: compatible with the arm's driver, or a straight port
 - Base: two-wheel drive or omni wheels
 - Arm mount location
 - How to find the trash can

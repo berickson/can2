@@ -1,6 +1,6 @@
 # red-crash contest system design
 
-Dec 12, 2026, updated Dec 14 · @Brian Erickson
+Dec 12, 2026, updated Dec 15 · @Brian Erickson
 
 ## Goal and constraints
 
@@ -31,7 +31,7 @@ The Orange Pi 5B runs ROS 2 and everything above the servo level; the ESP32 on n
 Three physical points shape the rest of the design:
 
 - **Arm mount:** the front middle of the deck is open now. Your idea is to put the arm on a front corner and have it reach in toward the middle. That fits the shoulder's 220 degree pan range, and the reach figures under Open questions say how high the deck can be.
-- **Head:** the OAK-D rides a pan-tilt with LewanSoul bus servos, run from a BusLinker v2.5 board with your existing driver, mounted above the arm so it can look over the arm at the can and tilt down to watch the grasp. The stereo camera gimbal stays off red-crash.
+- **Head:** the OAK-D rides a new pan-tilt built around two 12 V STS3215 servos, run from a second nerd-servo-buddy board with the same firmware and ROS 2 driver as the arm (decided Dec 15; this replaces the LewanSoul pan-tilt on the BusLinker, which the diagram image still shows). It mounts above the arm so it can look over the arm at the can and tilt down to watch the grasp. The stereo camera gimbal stays off red-crash.
 - **Arm power:** the arm's 12 V rail runs direct from the fused 3S battery. A full pack is 12.6 V, which you've confirmed the 12 V servos handle.
 
 The rest of the base comes from the red-crash repo (jazzy branch, last commit Oct 31): a RoboClaw on USB drives the two motors with quadrature encoders and publishes odometry, the OAK-D's built-in IMU is switched on, audio is a ReSpeaker mic and speaker, and an 8BitDo Pro 3 controller drives the robot through its 2.4 GHz USB receiver. red-crash has no lidar.
@@ -106,6 +106,5 @@ These are the facts the diagrams leave dashed or assume. Each piece comes up on 
 - [ ] **Pi and RoboClaw power:** how the Orange Pi 5B and the RoboClaw are fed from the 3S pack.
 - [ ] **Finding the trash can:** the robot uses the real can in the corner, never one it carries. Find it by an AprilTag, a color band or its known corner position.
 - [ ] **Kill switch on the robot:** low priority; the 8BitDo covers it for now.
-- [ ] **Pan-tilt driver on ROS 2:** bus-servo was described as a ROS 1 node for LewanSoul LX-16A servos that ran under Noetic. Decided Dec 12: port it to Jazzy. This is the next piece of work, with can detection.
-- [ ] **Pan-tilt driver shape:** should the pan-tilt driver be compatible with the arm's driver (nerd-servo-buddy's ros2_control plugin)? Same shape would give the pan and tilt joints the same controllers, joint states and TF path as the arm; a straight port of the existing node is less work. The LX-16A speaks a different bus protocol from the arm's Feetech servos either way. Brian is weighing it (Dec 14).
+- [x] **Pan-tilt servos and driver:** decided Dec 15. The pan-tilt moves to STS3215 servos on a second nerd-servo-buddy board, so it uses the same firmware and ROS 2 driver as the arm, and the LewanSoul bus-servo node no longer needs porting. Brian is designing a pan-tilt around the STS3215 form factor. 12 V STS3215s and a second ESP32 servo driver board are on order; his two 7.4 V STS3215s (on a 7.4 V supply) cover bench tests until they arrive.
 - [ ] **Base wheels:** keep the two-wheel drive or move to omni wheels. Settle before the arm mount, since the mount depends on the base.
