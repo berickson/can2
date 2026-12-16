@@ -18,6 +18,10 @@ Finds soda cans in the OAK-D color image and reports, for each can, where it sta
 - **Synthetic** ([sim/gen_cans.py](sim/gen_cans.py), Isaac Sim 6.0.1 headless): procedural cans on randomized floors with tape lines, white paper, walls, distractor shapes and lighting. Each frame comes with exact poses, keypoints, visibility and masks. The textures ([sim/make_textures.py](sim/make_textures.py)) are generic look-alikes: a red can with a white wave, a silver can with a red band, and red, green and blue painted cans.
 - **Real photos:** Open Images V7 "Tin can" boxes ([data/get_openimages.py](data/get_openimages.py)). Annotations are CC BY 4.0 and the images are listed as CC BY 2.0, with per-image credits in `ATTRIBUTION.csv` next to the download. These photos have boxes only, so they train detection on real photos but not the keypoints.
 
+Sample frames with their exact labels: cyan boxes are full cans, magenta boxes partial. Filled dots are visible keypoints and rings hidden ones. Dot colors mark front, right, back and left.
+
+![Synthetic training frames](../docs/images/detector-sim-samples.jpg)
+
 ## Camera assumptions
 
 - **Camera:** original OAK-D color camera (IMX378). Luxonis lists a 69° horizontal FOV for the 16:9 modes, so at 1280x720, fx = fy ≈ 931 px with the principal point at the center.
