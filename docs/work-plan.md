@@ -58,7 +58,7 @@ Decided Dec 15: the pan-tilt moves from the LewanSoul servos on the BusLinker to
 - [ ] Wheel odometry calibration: wheel diameter and track width, from a 360° spin and a 2 m straight run. Fuse the OAK-D IMU for heading.
 - [ ] Check that the drive stops on its own when commands stop.
 - [ ] Power for the Orange Pi and RoboClaw from the 3S pack.
-- [ ] Arm mount: start from the base model (frame rails 86 mm above the floor, plus the plywood deck), choose the spot (Dec 16 options: between the two front beams, or off to the left or right side so the camera's view ahead stays clear), print the plate, and check the floor, carry and over-the-rim poses.
+- [ ] Arm mount: start from the base model (frame rails 86 mm above the floor, plus the plywood deck), choose the spot (Dec 16 options: between the two front beams, or off to the left or right side so the camera's view ahead stays clear; either way, the robot can drive up so the can sits in the gap between the front beams, close to both the camera and the arm), print the plate, and check the floor, carry and over-the-rim poses.
 - [ ] Wire the arm's 12 V from the fused pack, and nerd-servo-buddy's USB to the Orange Pi with a fixed device name.
 - [ ] Take the lidar out of the red-crash README and udev rules, since there isn't one.
 
