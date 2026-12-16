@@ -125,3 +125,13 @@ The AI's proposal: cans are round, so find the rim, not corners. Keypoints on th
 **10:26 AM, printed adapters over plywood.** Brian noted the plywood plank on red-crash went on before he had a good CNC and 3D printer. Now that he has both, the arm, the camera and the rest will likely mount through 3D-printed adapters. The AI noted this in the plan's arm mount step.
 
 **10:27 AM, the arm goes on the side.** Brian locked in a side mount, with the left side his pick for now, so the camera's view ahead stays clear, with cans picked from the gap between the front beams. The AI marked the arm mount location decided in the plan.
+
+**Detector, first numbers (afternoon).**
+
+- **Data.** Generation finished with no Isaac Sim hangs: 15,000 training frames, plus validation and evaluation sets. About 60% of cans were cut by the frame edge, because near cans stand 300–400 px tall in the image. Placement was changed so about 70% of cans fit fully in view.
+- **Training.** YOLO11m-pose at 1280 px trains in about 8.5 minutes per epoch on the 4090.
+- **Early check.** Weights from epoch 3 of 40, on the evaluation renders:
+  - Every fully visible can was detected, out to 4 m.
+  - At grasp range (0.4–0.6 m), the floor-position error is 2.3 mm median when the camera pose is exact.
+- **The camera pose limits accuracy, not the detector.** With 0.5° of noise added to camera tilt, the floor-ray method drifts to 7 mm at 0.5 m and 6 cm at 2 m, because a ray hitting the floor at a shallow angle amplifies tilt error. PnP from the can's own size doesn't use the floor plane, and it stays around 2 cm at 2 m. Blending the two by their expected errors gives 4.2 mm median at 0.5 m and 2–7 cm at 2–3 m.
+- **OAK-D path.** A YOLO11n-pose blob compiled for the original OAK-D: ONNX, then OpenVINO 2022.3 IR, then Luxonis's offline compiler. It needed `MYRIAD_ENABLE_MX_BOOT NO` to compile without a camera attached. Speed on the device is still to be measured.
