@@ -58,7 +58,7 @@ Decided Dec 15: the pan-tilt moves from the LewanSoul servos on the BusLinker to
 - [ ] Wheel odometry calibration: wheel diameter and track width, from a 360° spin and a 2 m straight run. Fuse the OAK-D IMU for heading.
 - [ ] Check that the drive stops on its own when commands stop.
 - [ ] Power for the Orange Pi and RoboClaw from the 3S pack.
-- [ ] Arm mount: start from the base model (frame rails 86 mm above the floor). The plywood deck predates Brian's CNC and 3D printer, so the arm and camera will likely get 3D-printed adapters straight to the goBILDA frame. Choose the spot (Dec 16 options: between the two front beams, or off to the left or right side so the camera's view ahead stays clear; either way, the robot can drive up so the can sits in the gap between the front beams, close to both the camera and the arm), print the plate, and check the floor, carry and over-the-rim poses.
+- [ ] Arm mount: start from the base model (frame rails 86 mm above the floor). The plywood deck predates Brian's CNC and 3D printer, so the arm and camera will likely get 3D-printed adapters straight to the goBILDA frame. Spot (decided Dec 16): off to the left side, so the camera's view ahead stays clear. The robot drives up so the can sits in the gap between the front beams, close to both the camera and the arm. Design and print the plate, and check the floor, carry and over-the-rim poses.
 - [ ] Wire the arm's 12 V from the fused pack, and nerd-servo-buddy's USB to the Orange Pi with a fixed device name.
 - [ ] Take the lidar out of the red-crash README and udev rules, since there isn't one.
 
@@ -122,7 +122,6 @@ Decided Dec 15: the pan-tilt moves from the LewanSoul servos on the BusLinker to
 All yours; details in [system-design.md](system-design.md#open-questions).
 
 - Base: two-wheel drive or omni wheels
-- Arm mount location
 - How to find the trash can
 - Wrist camera and ToF sensors, after the first single-can tests
 - Orange Pi and RoboClaw power
