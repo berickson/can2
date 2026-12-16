@@ -77,7 +77,7 @@ Grab each can from the side at mid-height, mount the arm low on the deck, and us
 
 Add a grip pad (TPU) and check the grip from the gripper servo's position and load, so the robot knows a can is held before it drives.
 
-**Mounting (open).** As of Dec 16 you're leaning toward mounting the arm between the two front beams. The earlier idea was a front corner mount that reaches in toward the middle. From the SO-101 URDF's joint limits the tool point reaches the floor at most about 22 cm below the mounting surface. Model red-crash and the arm together before printing the plate, and check three poses: can on the floor, can carried tucked over the deck, and can over the bin rim. Keep the OAK-D above and behind the arm so the arm doesn't block its view of the floor ahead.
+**Mounting (open).** The Dec 16 options are between the two front beams, or off to the left or right side so the camera's view ahead stays clear. The earlier idea was a front corner mount that reaches in toward the middle. From the SO-101 URDF's joint limits the tool point reaches the floor at most about 22 cm below the mounting surface. Model red-crash and the arm together before printing the plate, and check three poses: can on the floor, can carried tucked over the deck, and can over the bin rim. Keep the OAK-D above and behind the arm so the arm doesn't block its view of the floor ahead.
 
 **The bin.** A short real trash can, about 25 to 30 cm tall, in the trash corner. red-crash won't carry the bin. The rules allow tags, reflectors and colors on your own can, so it can carry an AprilTag or a color band if that's how the robot finds it. Three round trips inside a 6 ft square fit comfortably in 5 minutes.
 
