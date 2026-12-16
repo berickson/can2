@@ -9,7 +9,9 @@ belong to goBILDA.
 
 Changes for red-crash, all as timeline features in the file: the stock 96 mm
 wheels, the inner pair of the four 5203 motors, and the stock wheel screws and
-washers are removed; the 120 mm wheels are placed on the kit's hubs. red-crash's
+washers are removed; the 120 mm wheels are placed on the kit's hubs. Confirmed
+against the robot: the Rhino and omni wheels are where red-crash has them, and
+its motors are the kit's 5203s, one pair instead of two. red-crash's
 other mods (plywood deck, electronics, bumpers) are not modelled.
 
 Axes: X across (+X is the robot's left), Y along the rails (-Y is forward, the
