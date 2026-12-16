@@ -12,7 +12,7 @@ A head that carries the original OAK-D on two STS3215 servos, driven by a second
 
 ![Pan-tilt, back view](images/pan-tilt-iso.png)
 
-![Panned 30° and tilted 60° down](images/pan-tilt-tilted.png)
+![Panned 150° and tilted 60° down](images/pan-tilt-tilted.png)
 
 ## Verified specs
 
@@ -50,12 +50,12 @@ Checked Dec 15 against vendor documents (sources at the end) and the SO-ARM100 S
 
 ## Decisions
 
-- **Layout.** The pan servo stands upright in the base with its horn up. The pan head carries the tilt servo standing on end with its shaft across the robot (Y). A yoke bolts to **both** tilt horns, the driven one and the idler, and holds the camera above the tilt axis by its back plate. The camera looks along +X at pan 0.
+- **Layout.** The pan servo stands upright in the base with its horn up. The pan head carries the tilt servo standing on end with its shaft across the robot (Y). A yoke bolts to **both** tilt horns, the driven one and the idler. It holds the camera above the tilt axis in a sleeve that wraps the camera's bulge on all sides: the back plate with the ¼-20 screw, both sides, the front, and a floor with a cutout for the USB-C plug. The camera drops into the sleeve from above and rests on the floor. The camera looks along +X at pan 0.
 - **Pan load path.** The head's weight and tipping torque go through a 6806ZZ bearing (30 × 42 × 7 mm, Amazon 10-pack) into a cap screwed to the base with 4 × M3. The bearing's inner race is clamped between the hub's shoulder and a race clamp, so it takes moment in both directions. The pan servo only turns the hub through its horn.
-- **Pockets.** Pockets are tight like the SO-101 parts. The SO-101 base holder measures 46.4 × 29.6 mm around the 45.4 × 28.8 mm case, so the pockets here are 0.5 mm per end (`fitL`) and 0.4 mm per side (`fitW`). Sharp inside corners appear only where the case has them. Each pocket has a 3 mm chamfer where the case is chamfered and a 2.4 mm fillet where the case has its 2 mm radius.
+- **Pockets.** Pockets are tight like the SO-101 parts. The SO-101 base holder measures 46.4 × 29.6 mm around the 45.4 × 28.8 mm case, so the pockets here are 0.5 mm per end (`fitL`) and 0.4 mm per side (`fitW`). Every outside edge is chamfered, and outside edges facing the bed are chamfered rather than filleted. Inside corners stay sharp only where they sit against the case's own sharp edges. Each pocket has a 3 mm chamfer where the case is chamfered and a 2.4 mm fillet where the case has its 2 mm radius.
 - **Servo retention.**
   - **Pan servo:** drops in from the top and is held by 4 × M2 countersunk screws from under the base plate into its bottom pilot holes. The screw seats are 90° cones, so they print without bridges.
-  - **Tilt servo:** slides in from the driven-horn side and is held by 3 × M2×6 pan-head screws from the idler side. The fourth hole is left out because the yoke's idler-side arm sweeps past it.
+  - **Tilt servo:** sits in a closed sleeve, SO-101 style: walls on both sides plus the head plate below and a top wall above, which wraps all four narrow sides of the case. It slides in from the driven-horn side, stops against strips on the idler side, and is held by 3 × M2×6 pan-head screws from the idler side. The fourth hole is left out because the yoke's idler-side arm sweeps past it.
 - **Base.** The base is a placeholder plate, but it's 68.5 × 50 mm, not 50 × 50. The cap needs two screw columns in front of the pan axis, which sits only 12.5 mm from the front of the servo. Swap it for the real mount once the head's spot on red-crash is chosen.
 - **Height.** From the top of the base plate: pan horn 53.1 mm, bearing 59–66 mm, head plate 67 mm, tilt axis 107.2 mm, camera top 189.7 mm (193.7 mm from the plate bottom).
 
@@ -98,6 +98,8 @@ There are no supports and no overhangs past 45°. Edges are filleted or chamfere
 | RaceClamp | either face | — |
 | Yoke | back face | arms' lower edges are at 45°; horn holes (Ø3.3, Ø7) are small horizontal holes |
 
+Edges: a script found every convex edge of the six parts and chamfered it 0.5 mm, 378 edges in all. Another 60 convex edges border an existing chamfer or fillet and couldn't take a second one; most are already broken.
+
 Thinnest walls, from SolidCraft's thickness check:
 
 - **Yoke:** 1.4 mm.
@@ -107,7 +109,7 @@ Thinnest walls, from SolidCraft's thickness check:
   - the base's front pads, where the screw hole meets the chamfer that keeps 1.3 mm off the idler horn;
   - a 0.6 mm ledge on the pan head beside the tilt pocket.
 
-Fit tuning in the `.sc` file: `fitL`, `fitW`, `bearingBore` and `lipGap` (camera bulge side clearance). The design rebuilds without errors or interference at fitL 0.7, fitW 0.6, bearingBore 42.4 and lipGap 0.8.
+Fit tuning in the `.sc` file: `fitL`, `fitW`, `bearingBore` and `lipGap` (camera sleeve clearance). The design rebuilds without errors or interference at fitL 0.7, fitW 0.6, bearingBore 42.4 and lipGap 0.8.
 
 ## Hardware
 
@@ -142,7 +144,7 @@ Fit tuning in the `.sc` file: `fitL`, `fitW`, `bearingBore` and `lipGap` (camera
 - [ ] Which face has which pair of case holes: confirm the hole positions on a real servo against the screw holes in the parts.
 - [ ] Bearing press fit in the cap (`bearingBore`) and the hub's slip fit in the bearing.
 - [ ] Stack height: whether the hub sits on the horn when the cap is seated (step 5).
-- [ ] Camera side lips (`lipGap`): snug, but they mustn't stop the back plate seating on the fins.
+- [ ] Camera sleeve (`lipGap`): the bulge drops in from above, sits on the floor and seats on the back plate. The bulge's sides vary from 22.5 to 24.9 mm from the centre, so the sides grip only at the widest points.
 - [ ] Which way the 90° USB-C plug turns; cable lengths through both loops.
 
 ## Sources
