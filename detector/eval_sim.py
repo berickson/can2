@@ -8,7 +8,8 @@ floor-position error of standing (and lying) cans that were detected, for
 - rays: keypoints cast onto the floor with the exact camera pose,
 - rays_noisy: same with camera tilt/roll off by N(0, 0.5 deg) and height by N(0, 5 mm),
   roughly how well the robot knows its own camera pose,
-- pnp: PnP from the 8 keypoints, no camera pose needed.
+- pnp: PnP from the 8 keypoints (camera frame), placed on the floor with the noisy pose,
+- fused: inverse-variance blend of rays_noisy and pnp (see fuse()).
 """
 
 import argparse
@@ -28,6 +29,7 @@ ap.add_argument("--out", required=True)
 ap.add_argument("--imgsz", type=int, default=1280)
 ap.add_argument("--conf", type=float, default=0.25)
 ap.add_argument("--limit", type=int, default=0)
+ap.add_argument("--device", default=None)
 args = ap.parse_args()
 
 from ultralytics import YOLO  # noqa: E402
@@ -40,6 +42,21 @@ def rotm(axis, ang):
     axis = np.asarray(axis, float) / np.linalg.norm(axis)
     K = np.array([[0, -axis[2], axis[1]], [axis[2], 0, -axis[0]], [-axis[1], axis[0], 0]])
     return np.eye(3) + np.sin(ang) * K + (1 - np.cos(ang)) * K @ K
+
+
+def fuse(e_rays, e_pnp, cam_t, tilt_sigma=np.radians(0.5), size_sigma=0.012):
+    """Inverse-variance blend of the floor-ray and PnP estimates. Floor-ray error from a
+    tilt error grows like (d^2 + h^2) / h; PnP error grows like d times the can-size spread."""
+    if e_rays is None or e_pnp is None:
+        return e_rays if e_pnp is None else e_pnp
+    h = cam_t[2]
+    d = np.linalg.norm((e_rays - cam_t)[:2])
+    s_r = (d * d + h * h) / h * tilt_sigma + 0.002
+    s_p = size_sigma * np.hypot(d, h) + 0.002
+    w_r, w_p = 1 / s_r**2, 1 / s_p**2
+    out = (w_r * e_rays + w_p * e_pnp) / (w_r + w_p)
+    out[2] = 0.0
+    return out
 
 
 def iou(a, b):
@@ -59,7 +76,7 @@ rows = []  # one row per GT can
 n_fp = np.zeros(len(BINS) - 1)
 for i0 in range(0, len(files), 16):
     batch = [json.loads(f.read_text()) for f in files[i0 : i0 + 16]]
-    preds = model.predict([str(data / b["image"]) for b in batch], imgsz=args.imgsz, conf=args.conf, verbose=False)
+    preds = model.predict([str(data / b["image"]) for b in batch], imgsz=args.imgsz, conf=args.conf, verbose=False, device=args.device)
     for rec, pr in zip(batch, preds):
         K = np.array(rec["K"])
         R = np.array(rec["cam_R_world_cv"])
@@ -94,7 +111,12 @@ for i0 in range(0, len(files), 16):
                     e = floor_from_rays(K, Rn, tn, kxy[bj], kcf[bj])
                     row["err_rays_noisy"] = None if e is None else float(np.linalg.norm((e - gt)[:2]))
                     p = pose_from_pnp(K, kxy[bj], kcf[bj])
-                    row["err_pnp"] = None if p is None else float(np.linalg.norm(((t + R @ p) - gt)[:2]))
+                    # PnP gives the can in the camera frame; placing it on the floor still uses
+                    # the (noisy) camera pose, but its error grows only like d * tilt error.
+                    pw = None if p is None else tn + Rn @ p
+                    row["err_pnp"] = None if pw is None else float(np.linalg.norm((pw - gt)[:2]))
+                    f = fuse(e, pw, tn)
+                    row["err_fused"] = None if f is None else float(np.linalg.norm((f - gt)[:2]))
                 elif g["pose"] == "lying" and cls[bj] == 1:
                     r = lying_center(K, R, t, kxy[bj])
                     row["err_lying"] = None if r is None else float(np.linalg.norm((r[0] - gt)[:2]))
@@ -130,6 +152,7 @@ for b0, b1 in zip(BINS[:-1], BINS[1:]):
         "rays": stats(r.get("err_rays") for r in st),
         "rays_noisy": stats(r.get("err_rays_noisy") for r in st),
         "pnp": stats(r.get("err_pnp") for r in st),
+        "fused": stats(r.get("err_fused") for r in st),
         "lying": stats(r.get("err_lying") for r in ly),
     })
 out = Path(args.out)
@@ -145,12 +168,13 @@ def f(x, k="median_mm"):
 
 lines = [f"Model `{Path(args.model).name}` on `{data.name}` ({len(files)} images, imgsz {args.imgsz}). "
          f"False positives: {int(n_fp.sum())} ({n_fp.sum() / max(1, len(files)):.3f}/image).", "",
-         "| distance | full cans | recall full | recall partial | rays median / p90 mm | rays, noisy cam pose | PnP median mm | lying median mm |",
-         "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+         "| distance | full cans | recall full | recall partial | rays, exact pose: median / p90 mm | rays, noisy pose | PnP, noisy pose | fused, noisy pose | lying (exact pose) median mm |",
+         "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
 for r in table:
     rf = "-" if r["recall_full"] is None else f"{r['recall_full']:.3f}"
     rp = "-" if r["recall_partial"] is None else f"{r['recall_partial']:.3f}"
     lines.append(f"| {r['bin']} | {r['full_cans']} | {rf} | {rp} | {f(r['rays'])} / {f(r['rays'], 'p90_mm')} | "
-                 f"{f(r['rays_noisy'])} / {f(r['rays_noisy'], 'p90_mm')} | {f(r['pnp'])} | {f(r['lying'])} |")
+                 f"{f(r['rays_noisy'])} / {f(r['rays_noisy'], 'p90_mm')} | {f(r['pnp'])} / {f(r['pnp'], 'p90_mm')} | "
+                 f"{f(r['fused'])} / {f(r['fused'], 'p90_mm')} | {f(r['lying'])} |")
 (out / "eval.md").write_text("\n".join(lines) + "\n")
 print("\n".join(lines))
