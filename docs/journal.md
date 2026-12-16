@@ -97,3 +97,25 @@ The AI's proposal: cans are round, so find the rim, not corners. Keypoints on th
 ![red-crash base model](images/base-iso.png)
 
 **9:06 AM, a full simulation later.** Brian added a later goal: once the base model, the arm and the detector are further along, simulate the whole mission in Isaac Sim, with the robot and arm, cans, people standing around and light reflecting off the floor. The AI added it to the plan's testing section.
+
+**Detector setup on the desktop (Claude Code).** Brian handed the full detector requirements to a Claude Code session on the desktop with the RTX 4090. This entry pins down how each requirement is being met:
+
+- Standing cans: rim keypoints, a known-size fit and full/partial flags. Lying cans are the stretch goal.
+- Accuracy is measured in sim against distance.
+- The model family must shrink to run on the original OAK-D.
+
+- **Model family.** The original OAK-D (RVC2) runs FP16 networks converted with OpenVINO 2022.3 at most, and Luxonis's maintained tooling converts YOLOv8 and YOLO11 detect/pose/seg models to it. Luxonis's own YOLOv8n-pose runs at about 33 inferences/s at 512x288 on RVC2. The choice: YOLO11-pose. Train a large model for accuracy first, then a nano one for the camera.
+- **Keypoints.** There are 8 per can, defined relative to the camera so a symmetric can still has well-defined points.
+  - Standing can: front, right, back and left on the body's bottom edge (66 mm), and the same four on the lid rim.
+  - Lying can: the two end centers.
+  - A small second network on each crop gives color, a brand guess and the partial flag.
+- **Floor position.** Two methods, both checked on perfect keypoints in sim:
+  - Ray-casting the bottom-ring points onto the floor (using the camera height and tilt) and fitting a 66 mm circle: about 0.2 mm median error.
+  - PnP on all 8 points: about 6.5 mm, because it judges depth from apparent size, and the sim varies can size by ±2%.
+  - The floor method is the main one. Its weak spot is camera-tilt error: about 2 cm per degree at 0.5 m.
+- **Camera.** No color-camera calibration was in the robot repo (only a mono one). The sim uses the OAK-D datasheet: 69° horizontal FOV at 1280x720, so fx ≈ 931 px. The camera sits 0.20-0.36 m up and tilts 5-65° down.
+- **Internet data.** Open Images V7 has about 1,500 photos with 3,273 "Tin can" boxes. Its annotations are CC BY 4.0 and its images are listed as CC BY 2.0, and per-image credits are saved with the download. Brand-labeled (Coke vs Diet Coke) sets exist only on Roboflow, which needs an API key. Datasets with a non-commercial or no-derivatives license were skipped.
+- **Isaac Sim synthetic data.** Procedural cans in generic red/silver look-alike labels and red, green and blue paint, on randomized floors with tape lines, paper, walls, distractor shapes and lighting. Exact poses come from the scene.
+  - Problem: frames came out as blurry blobs. Writing into a `Gf.Matrix4d` one element at a time edits a temporary copy, so every object sat at the origin. Building the matrix whole fixed it.
+  - Problem: RTX hit GPU page faults and hung every few frames while texture files were being swapped on live materials. Creating one material per texture and rebinding them fixed it, and a watchdog restarts Isaac if it ever hangs again.
+  - Generation runs at about 6 frames/s: 15,000 training, 500 validation and 1,500 evaluation frames.
