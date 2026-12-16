@@ -124,4 +124,4 @@ The AI's proposal: cans are round, so find the rim, not corners. Keypoints on th
 
 **10:26 AM, printed adapters over plywood.** Brian noted the plywood plank on red-crash went on before he had a good CNC and 3D printer. Now that he has both, the arm, the camera and the rest will likely mount through 3D-printed adapters. The AI noted this in the plan's arm mount step.
 
-**10:27 AM, the arm goes on the left.** Brian locked in a side mount, on the left, so the camera's view ahead stays clear, with cans picked from the gap between the front beams. The AI marked the arm mount location decided in the plan.
+**10:27 AM, the arm goes on the side.** Brian locked in a side mount, with the left side his pick for now, so the camera's view ahead stays clear, with cans picked from the gap between the front beams. The AI marked the arm mount location decided in the plan.

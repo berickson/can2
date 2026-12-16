@@ -30,7 +30,7 @@ The Orange Pi 5B runs ROS 2 and everything above the servo level; the ESP32 on n
 
 Three physical points shape the rest of the design:
 
-- **Arm mount (decided Dec 16):** off to the left side, so the camera's view ahead stays clear. The robot drives up so the can sits in the gap between the front beams, close to both the camera and the arm. This fits the shoulder's 220 degree pan range, and the reach figures under Open questions say how high the deck can be.
+- **Arm mount (decided Dec 16):** off to one side, the left for now, so the camera's view ahead stays clear. The robot drives up so the can sits in the gap between the front beams, close to both the camera and the arm. This fits the shoulder's 220 degree pan range, and the reach figures under Open questions say how high the deck can be.
 - **Head:** the OAK-D rides a new pan-tilt built around two 12 V STS3215 servos, run from a second nerd-servo-buddy board with the same firmware and ROS 2 driver as the arm (decided Dec 15; this replaces the LewanSoul pan-tilt on the BusLinker, which the diagram image still shows). It mounts above the arm so it can look over the arm at the can and tilt down to watch the grasp. The stereo camera gimbal stays off red-crash.
 - **Arm power:** the arm's 12 V rail runs direct from the fused 3S battery. A full pack is 12.6 V, which you've confirmed the 12 V servos handle.
 
@@ -101,7 +101,7 @@ A Steam Deck or the Meta Quest can join as an operator station for monitoring an
 
 These are the facts the diagrams leave dashed or assume. Each piece comes up on the bench first (see [work-plan.md](work-plan.md)), so most of these only need settling before integration on red-crash.
 
-- [ ] **Arm mount height:** the spot is decided (left side, Dec 16); how high is still open. From the joint limits in the official SO-101 URDF (my calculation, ignoring collisions and the weight of a can), the gripper's tool point reaches about 42 cm out at the height of the mounting surface, about 34 cm out at 15 cm below it, and about 27 cm out at 20 cm below it, and no lower than about 22 cm below. Real usable reach will be shorter. The base model built from goBILDA's STEP file with red-crash's 120 mm wheels puts the top of the frame rails 86 mm above the floor; the plywood deck adds its thickness.
+- [ ] **Arm mount height:** the spot is decided (side mount, the left for now, Dec 16); how high is still open. From the joint limits in the official SO-101 URDF (my calculation, ignoring collisions and the weight of a can), the gripper's tool point reaches about 42 cm out at the height of the mounting surface, about 34 cm out at 15 cm below it, and about 27 cm out at 20 cm below it, and no lower than about 22 cm below. Real usable reach will be shorter. The base model built from goBILDA's STEP file with red-crash's 120 mm wheels puts the top of the frame rails 86 mm above the floor; the plywood deck adds its thickness.
 - [ ] **ToF sensors:** a palm sensor for grasp range and one or two on the bumper for the blind spot? If so, which sensor, and does it wire to the arm's ESP32 or to its own small board?
 - [ ] **Pi and RoboClaw power:** how the Orange Pi 5B and the RoboClaw are fed from the 3S pack.
 - [ ] **Finding the trash can:** the robot uses the real can in the corner, never one it carries. Find it by an AprilTag, a color band or its known corner position.
