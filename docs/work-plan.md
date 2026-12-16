@@ -85,6 +85,7 @@ Decided Dec 15: the pan-tilt moves from the LewanSoul servos on the BusLinker to
 
 ### 8. Testing and practice
 
+- [ ] Full Isaac Sim run, once the base model, arm and detector are far enough along: red-crash with the arm, cans, bystanders and floor reflections, to test the whole mission before the real runs.
 - [ ] One can, end to end on red-crash at home.
 - [ ] Three cans in a 6 ft taped square at home, before the Jan 30 freeze.
 - [ ] Battery runtime test: the full 5-minute mission plus setup time on one pack, watching voltage sag; set 3S warning thresholds.
