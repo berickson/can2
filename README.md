@@ -13,6 +13,7 @@ These markdown files are the source of truth. The Claude Docs linked below are D
 | Work plan: what's done, what's next in order, dates, packing list | [docs/work-plan.md](docs/work-plan.md) | — |
 | System design: hardware and control diagrams, arm camera decision, open questions | [docs/system-design.md](docs/system-design.md) | [Claude Doc](https://claude.ai/artifact/FGdFn7ACySjjFVdB8Shtc6) |
 | Arm build plan: SO-101, gripper, mounting, vision, pick-and-place | [docs/arm-build-plan.md](docs/arm-build-plan.md) | [Claude Doc](https://claude.ai/artifact/LRLaprrzbmiAkg7YiQq58R) |
+| Pan-tilt design: verified servo and OAK-D specs, decisions, ranges, cables, print and assembly notes (CAD in [cad/pan-tilt/](cad/pan-tilt/)) | [docs/pan-tilt-design.md](docs/pan-tilt-design.md) | — |
 | Contest rules, scoring and the Nov 14, 2026 results | [docs/contest-rules.md](docs/contest-rules.md) | [Claude Doc](https://claude.ai/artifact/7914j2fKXy1n1svCfqGGX3) |
 
 ## Related repos

@@ -1,0 +1,10 @@
+red_crash_pan_tilt.sc contains two third-party reference models, used for fit
+and clearance checks only (they are not printed):
+
+- STS3215_03a.step, from TheRobotStudio/SO-ARM100
+  (https://github.com/TheRobotStudio/SO-ARM100), Apache License 2.0.
+- BW1098OAK_enclosure.STL, the original OAK-D enclosure from Luxonis
+  (https://github.com/luxonis/oak-hardware), MIT License.
+
+The printed parts (Base, BearingCap, PanHead, PanHub, RaceClamp, Yoke) are
+original to this repo.
