@@ -119,3 +119,5 @@ The AI's proposal: cans are round, so find the rim, not corners. Keypoints on th
   - Problem: frames came out as blurry blobs. Writing into a `Gf.Matrix4d` one element at a time edits a temporary copy, so every object sat at the origin. Building the matrix whole fixed it.
   - Problem: RTX hit GPU page faults and hung every few frames while texture files were being swapped on live materials. Creating one material per texture and rebinding them fixed it, and a watchdog restarts Isaac if it ever hangs again.
   - Generation runs at about 6 frames/s: 15,000 training, 500 validation and 1,500 evaluation frames.
+
+**10:24 AM, where the arm goes.** Brian looked at the base model render and called it a good start. The things he has added to the robot since the kit (the deck, electronics and so on) still need to go into the model. He's leaning toward mounting the arm between the two front beams. The AI recorded that in the plan as the leading option and added a step to bring the model up to date with the robot.

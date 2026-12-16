@@ -30,7 +30,7 @@ The Orange Pi 5B runs ROS 2 and everything above the servo level; the ESP32 on n
 
 Three physical points shape the rest of the design:
 
-- **Arm mount:** the front middle of the deck is open now. Your idea is to put the arm on a front corner and have it reach in toward the middle. That fits the shoulder's 220 degree pan range, and the reach figures under Open questions say how high the deck can be.
+- **Arm mount:** as of Dec 16 you're leaning toward putting the arm between the two front beams. The earlier idea was a front corner, reaching in toward the middle. Either fits the shoulder's 220 degree pan range, and the reach figures under Open questions say how high the deck can be.
 - **Head:** the OAK-D rides a new pan-tilt built around two 12 V STS3215 servos, run from a second nerd-servo-buddy board with the same firmware and ROS 2 driver as the arm (decided Dec 15; this replaces the LewanSoul pan-tilt on the BusLinker, which the diagram image still shows). It mounts above the arm so it can look over the arm at the can and tilt down to watch the grasp. The stereo camera gimbal stays off red-crash.
 - **Arm power:** the arm's 12 V rail runs direct from the fused 3S battery. A full pack is 12.6 V, which you've confirmed the 12 V servos handle.
 
