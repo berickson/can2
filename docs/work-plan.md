@@ -4,6 +4,8 @@ Dec 14, 2026, updated Dec 15 · @Brian Erickson
 
 Everything left between today and a full-scoring run on Saturday, March 13, 2027, in the order to do it. The design is in [system-design.md](system-design.md), the arm details in [arm-build-plan.md](arm-build-plan.md) and the rules in [contest-rules.md](contest-rules.md).
 
+The dated log of how the work went is in [journal.md](journal.md).
+
 ## Approach
 
 red-crash is a working robot, so this is a set of mods, not a new build. Each piece comes up on the bench, disconnected from the robot, until it works on its own. Then the pieces go onto red-crash and get integrated.

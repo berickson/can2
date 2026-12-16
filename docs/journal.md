@@ -1,0 +1,91 @@
+# Project journal
+
+A running log of red-crash's entry in the RSSC clean-the-room contest on March 13, 2027: what was decided, what Brian asked the AI for, what the AI did, and what came of it. It's kept for a possible club talk about building a contest robot with AI help.
+
+Notes on how it's written:
+
+- Times are Pacific. Commit hashes link the log to the repos.
+- Brian's prompts are paraphrased, not quoted. He often prompts by voice dictation, in short messages through the day.
+- "The AI" is Claude. Several Claude sessions worked in parallel: a chat that planned and tracked the work, and Claude Code sessions on the lab Mac and the desktop that wrote code and CAD.
+- Every session doing contest work adds its entries here, newest at the bottom of each day.
+
+## The project at a glance
+
+- **Contest:** three colored cans in a taped 6 ft square go into a trash can, autonomously, within 5 minutes. Bonus points for knowing colors, an end signal and using a real trash can. Details are in [contest-rules.md](contest-rules.md).
+- **Robot:** red-crash, an existing ROS 2 robot (modified goBILDA BeeLine base, RoboClaw, Orange Pi 5B, OAK-D on a pan-tilt), plus an SO-101 follower arm.
+- **Approach:** mods to a robot that already works, not a new build. Bring each piece up on the bench on its own, then integrate.
+
+## 2026-12-12 (Sat): deciding what to build
+
+**Research.** Brian said he'd enter the next contest. The AI read the club's meeting transcripts and the mailing list to pin down the rules, the scoring, the March date and what November's entrants did. November's winner scored 80 using YOLO on a Raspberry Pi with an AI accelerator. Result: a rules brief, now [contest-rules.md](contest-rules.md).
+
+**Platform.** Brian asked to brainstorm: a new robot just for this, red-crash, or even his robot dog. His test was that an involved robot should be general purpose afterward. The AI laid out three options and recommended red-crash with an SO-101 arm, since the contest becomes its first job rather than its only one. Brian picked red-crash with an arm.
+
+**Parts.** Brian thought he already had most of the SO-101 parts and asked for an inventory. The AI checked the SO-101 parts list against his past orders and photos of his servos. It found that his 7.4 V servos were leader-arm parts and that his six unmarked 12 V STS3215s were very likely the follower's 1:345 ratio, with a turn-counting bench test to confirm. Everything structural prints in PLA on a 1 kg spool.
+
+**Plans.** The AI wrote a system design and an arm build plan, and worked through choices with Brian:
+
+- Camera for grasping: use the OAK-D on the pan-tilt rather than adding a wrist camera.
+- Can location: monocular geometry from a flat floor and the known can size, with OAK-D depth as an option.
+- Failsafe: on link loss the arm holds position at reduced torque and latches a fault. Brian's rule was that the e-stop should know nothing about what triggers it.
+- Trash can: the robot won't carry its own bin. Brian felt that would be cheating the spirit of the contest.
+
+**Repo.** Brian wanted the plans in a public repo. The old can2 content moved to `white-crash-sim`, and this repo got the contest docs (3df7032).
+
+**Arm software started.** A Claude Code session started the `so-arm` ROS 2 package: robot description, mock and real bringup, and a framed binary protocol over USB at about 100 Hz.
+
+## 2026-12-13 (Sun): the arm moves
+
+**Printing and assembly.** The SO-101 follower finished printing and was assembled. By evening it moved through the servo-buddy board.
+
+**Host protocol.** The servo-buddy firmware got a binary host protocol over USB serial so a PC or ROS 2 can drive it (nerd-servo-buddy 7448f7c). The servo library gained a block read across several servos at once (nerd-bus-servo 71e1989).
+
+## 2026-12-14 (Mon): fast enough, then picking cans
+
+**ROS 2 interface plan.** Brian asked for a plan before code for moving the ROS 2 driver into nerd-servo-buddy, so it serves any robot and not just the arm. The plan calls for a generic driver at 100 Hz and an e-stop with no knowledge of what triggers it (nerd-servo-buddy f30c7e1).
+
+**Phase 0 on the lab Mac.** A Claude Code session measured how fast the board can cycle all six servos:
+
+- Fixed missing includes in the build.
+- Found that bus reads went byte by byte. Chunked reads brought the 6-servo cycle's 99th percentile from 9.3 ms to 6.7 ms with torque on (nerd-bus-servo 1b9469f).
+- Found that the servo doesn't clamp a torque-limit write to its EEPROM maximum, which matters for the failsafe.
+- Added `record_play.py` to record and replay arm motions (nerd-servo-buddy 123565d).
+
+**First picks.** That evening the arm was picking fake cans on the bench. Brian asked what came next.
+
+**Replanning.** The AI's first answer was a fresh to-do list. Brian redirected it twice: can2 was already the source of truth, so he wanted a summary of the plan, and red-crash already exists, so the work is mods, not a build. He also chose to work disconnected, getting each piece working on the bench before integration, with the pan-tilt camera and can detection next. He asked whether the pan-tilt driver should match the arm's. The AI rewrote the plan around that order and added [work-plan.md](work-plan.md) (fe3b582).
+
+Lesson: an AI-written plan drifts when it fills gaps with guesses. An earlier draft had the wrong base and a lidar the robot doesn't have. Since then the docs only list hardware Brian has confirmed.
+
+## 2026-12-15 (Tue): a new pan-tilt
+
+**Servo choice.** Brian ordered more 12 V STS3215 servos and a second servo-buddy board, and said he'd design a pan-tilt around that servo, using two 7.4 V STS3215s he had for bench tests. This replaces the old LewanSoul servos and BusLinker, so the pan-tilt and the arm share one firmware and one ROS 2 driver. The AI updated the plan (80f2e3d).
+
+**Looking for a ready-made design.** Brian asked whether a printable STS3215 pan-tilt already existed. The AI found nothing fully printable for this servo and the OAK-D, so the design was done in-house.
+
+**CAD.** A Claude Code session on the lab Mac designed the pan-tilt in CAD with Brian: STS3215s on both axes, a bearing race at the pan joint, a cable tie-down, tilt from -90 to +40 degrees and full-turn pan. Result: [pan-tilt-design.md](pan-tilt-design.md), the files in `cad/pan-tilt/` and renders (2ef11de). A second pass wrapped the tilt servo and camera and broke all outside edges (e9e65ff). Open items are thin slivers, mesh defects in two printed parts and the cable tie-down.
+
+## 2026-12-16 (Wed): arm shake and a can detector
+
+**Arm shake.** The arm shook while holding position, and it returned home between moves. Brian floated running the servos in PWM mode under model-predictive control. The AI pointed out that the servo's angle limits don't apply outside position mode and that it has no command timeout of its own, so the servo-buddy firmware would have to enforce limits and timeouts. Brian decided the firmware is trusted for that, since it also controls servo power, and parked advanced control as a side project for later.
+
+**The can detector ask (8:32 AM).** With a couple of free hours before heading out, Brian asked the AI to set up and train a can detector while he was away: precise can position, can color, and brand (Coke vs Diet Coke) as a bonus.
+
+**8:33 AM.** No cans on hand, so training data had to come from the internet. The AI noted that training needs the desktop's RTX 4090 through a Claude Code remote-control session. It proposed adding Isaac Sim synthetic cans to measure location accuracy, since internet photos have no ground truth. Brian agreed.
+
+**8:36 AM, requirements.**
+
+- Floor position within a few millimeters, for grasping.
+- Cans cut off at the edge of view are flagged as partial and never grasped.
+
+The AI's proposal: cans are round, so find the rim, not corners. Keypoints on the bottom and top rims, an ellipse fit and the known 66 mm diameter give the floor center. A full/partial flag comes from sim, where visibility is known exactly. Color always; brand as a separate, low-stakes guess.
+
+**8:38 AM.** The arm grasps best at 250-350 mm. With the camera-to-arm offset, the target camera distance is about 0.5 m.
+
+**8:39 AM.** Lying-down cans as a show-off feature, grasped differently. Standing cans are the must-have and lying cans the stretch goal. For a lying can the keypoints are the two end centers, which give its center and axis.
+
+**8:39 AM.** Far cans still need detecting for the approach, with looser accuracy, a bit past arena size. Targets: a few mm near 0.5 m, a few cm out to about 3 m (the arena's diagonal is about 2.6 m).
+
+**8:41 AM.** Get the best model first, then shrink it to run on the OAK-D. The preference is all detection on the OAK-D, with a fallback of a first pass on the OAK-D and a second pass on a bigger computer.
+
+**8:42 AM.** Brian asked for a running journal of all the contest work, not just the detector, for a possible club talk. He asked that his prompts be paraphrased and the journal kept public-facing. This file is that journal, backfilled from the project chat and the commit history.
