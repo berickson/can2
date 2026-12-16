@@ -369,6 +369,7 @@ def randomize_scene():
             continue
         lying = (not args.eval) and rng.random() < 0.25
         xy = None
+        want_full = rng.random() < 0.7  # otherwise anywhere, often cut by the frame edge
         for _ in range(200):
             # Pick a pixel (a little past the frame edges, so some cans are cut off) and
             # put the can where that pixel's ray meets the floor.
@@ -383,6 +384,12 @@ def randomize_scene():
                 continue
             if not args.eval and d > 1.2 and rng.random() < 0.35:
                 continue  # favor the grasp range a bit
+            if want_full:
+                # keep the whole can in frame (checked as if standing, plus a margin)
+                uv, z = project(can_surface_points(np.eye(3), np.array([cand[0], cand[1], 0.0])), R_cv, cam_t)
+                m = 0.06 * W if lying else 2
+                if (z <= 0).any() or uv[:, 0].min() < m or uv[:, 1].min() < m or uv[:, 0].max() > W - m or uv[:, 1].max() > H - m:
+                    continue
             if all(np.linalg.norm(cand - q) > 0.075 + (0.07 if (lying or ql) else 0) for q, ql in placed):
                 xy = cand
                 break
