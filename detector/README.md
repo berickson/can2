@@ -41,4 +41,21 @@ yolo pose train data=~/can_data/yolo/v1/data.yaml model=yolo11m-pose.pt imgsz=12
 python detector/eval_sim.py --model best.pt --data ~/can_data/sim/eval_s201 --out detector/results/<name>
 ```
 
-Results by distance are in [results/](results/).
+## Results (v1, Dec 16, in sim)
+
+Model: YOLO11m-pose at 1280 px, 40 epochs on 15,000 renders plus 1,222 Open Images photos. Evaluated on 1,500 separate renders ([results/m1280_v1/eval.md](results/m1280_v1/eval.md)).
+
+![Floor position error vs distance](../docs/images/detector-error-vs-distance.png)
+
+- **Detection:** 100% recall on fully visible cans at every distance out to 4 m, 0.016 false positives per image, and 100% standing/lying class accuracy. Recall on partial cans is 91-99% out to 2.5 m.
+- **Floor position (median / p90 error):**
+
+  | distance | exact camera pose | camera pose ±0.5° (PnP) |
+  | --- | --- | --- |
+  | 0.4-0.6 m | 0.6 / 1.3 mm | 4.1 / 8.8 mm |
+  | 2.5-3.0 m | 4.3 / 14 mm | 2.6 / 6.4 cm |
+
+  The keypoints are precise enough that the camera pose sets the accuracy limit. With the pose off by 0.5°, the floor-ray method misses by 6.6 mm at 0.5 m and up to 20 cm at 3 m. PnP from the can's own outline holds 4 mm and 2.6 cm there.
+- **Lying cans:** about 1 mm median up close and about 1 cm at 3 m, with the exact camera pose ([results/m1280_v1_val_lying/eval.md](results/m1280_v1_val_lying/eval.md)).
+- **Attribute net** (sim validation crops): color 98.6%, brand 98.4% (on look-alike labels only), partial 98.7%.
+- **Real photos:** on Open Images photos (close-up product shots, unlike the robot's view), the epoch-9 weights found 79% of labeled cans at 64% precision. Real accuracy can't be measured until there are photos with known can positions.
