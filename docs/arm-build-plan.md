@@ -57,7 +57,7 @@ red-crash already has the base, compute, camera and audio the contest needs, run
 Still to check on the robot:
 
 - [ ] Does the drive stop on its own when commands stop?
-- [ ] Deck height: about 84 mm for a stock BeeLine with 120 mm wheels (goBILDA drawing); yours is modified, so tape-measure it.
+- [ ] Deck height: about 84 mm for a stock BeeLine with 120 mm wheels (goBILDA drawing); red-crash's exact figure comes from the base model built from goBILDA's STEP file (see the work plan).
 - [ ] How the Orange Pi and RoboClaw are fed from the 3S pack, and how long one pack lasts.
 
 ## Arm choice

@@ -52,11 +52,12 @@ Decided Dec 15: the pan-tilt moves from the LewanSoul servos on the BusLinker to
 
 ### 4. Base mods
 
+- [ ] 3D model of the base: start from goBILDA's STEP file for the BeeLine chassis kit, swap in red-crash's two motors and 120 mm wheels, and make a URDF so the whole robot shows in RViz. It is also the basis for the arm plate and later designs, and it gives the deck height.
 - [ ] Decide: keep two-wheel drive or move to omni wheels.
 - [ ] Wheel odometry calibration: wheel diameter and track width, from a 360° spin and a 2 m straight run. Fuse the OAK-D IMU for heading.
 - [ ] Check that the drive stops on its own when commands stop.
 - [ ] Power for the Orange Pi and RoboClaw from the 3S pack.
-- [ ] Arm mount: tape-measure the deck height, choose the spot (front corner or front middle), print the plate, and check the floor, carry and over-the-rim poses.
+- [ ] Arm mount: take the deck height from the base model, choose the spot (front corner or front middle), print the plate, and check the floor, carry and over-the-rim poses.
 - [ ] Wire the arm's 12 V from the fused pack, and nerd-servo-buddy's USB to the Orange Pi with a fixed device name.
 - [ ] Take the lidar out of the red-crash README and udev rules, since there isn't one.
 
