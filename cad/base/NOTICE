@@ -20,3 +20,9 @@ wheels touch the floor at Z = -86 mm.
 
 The RViz meshes and URDF made from it are in the red-crash repo,
 src/red_crash_description (jazzy branch).
+
+Terms check, Dec 16, 2026: goBILDA publishes these STEP files as free
+downloads on its product pages. Its site has no terms of use or licence for
+the CAD that we could find (product pages, site footer, privacy policy; the
+usual terms URLs return 404), so nothing seen forbids sharing models made from
+them. goBILDA still owns them; if it objects, these files come down.
