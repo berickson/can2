@@ -89,3 +89,5 @@ The AI's proposal: cans are round, so find the rim, not corners. Keypoints on th
 **8:41 AM.** Get the best model first, then shrink it to run on the OAK-D. The preference is all detection on the OAK-D, with a fallback of a first pass on the OAK-D and a second pass on a bigger computer.
 
 **8:42 AM.** Brian asked for a running journal of all the contest work, not just the detector, for a possible club talk. He asked that his prompts be paraphrased and the journal kept public-facing. This file is that journal, backfilled from the project chat and the commit history.
+
+**8:53 AM, a model of the base.** The plan still said to tape-measure the deck height. Brian pointed out that goBILDA publishes CAD for the chassis kit and he'd already given the wheel size, so measuring by hand was the wrong approach. He asked for a full 3D model of the base, like the arm's, to show the whole robot in RViz and to use as the basis for later designs. The AI found the STEP file on goBILDA's BeeLine kit page and changed the plan to build the base model and URDF from it, with the deck height taken from the model (74685df).
