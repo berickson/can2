@@ -152,3 +152,8 @@ The AI's proposal: cans are round, so find the rim, not corners. Keypoints on th
   - Real intrinsics from the camera.
   - Speed on the device.
   - Real brand data.
+
+### Sim frame review sheets
+
+- Asked for a bigger batch of the training renders to eyeball.
+- Drew 48 random frames with their labels as six contact sheets in `docs/images/sim-review/`: near, mid and far standing cans, lying cans, partial cans, and empty frames.
