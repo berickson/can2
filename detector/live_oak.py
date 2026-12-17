@@ -90,8 +90,8 @@ def main():
     ap.add_argument("--model", default="m1280")
     ap.add_argument("--conf", type=float, default=0.3)
     ap.add_argument("--fps", type=float, default=15, help="30 is unstable over USB2 / bus power")
-    ap.add_argument("--max-exposure-ms", type=float, default=10.0,
-                    help="cap auto-exposure (motion blur on a moving robot); 0 = no cap")
+    ap.add_argument("--max-exposure-ms", type=float, default=0.0,
+                    help="cap auto-exposure, e.g. 10 (less motion blur on a moving robot, but at night the gain maxes out: dark and grainy); 0 = no cap")
     ap.add_argument("--focus", default="129",
                     help="lens position 0-255 (default 129: sharp from 0.5 m to 2 m on the desktop unit; calibrated at 135), 'calib', or 'auto'")
     ap.add_argument("--save-dir", default=str(Path.home() / "can_data/real/oak_live"))
