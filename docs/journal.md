@@ -167,10 +167,12 @@ The AI checked the kit's assembly guide: step 6 puts two omni wheels on each hub
 
 What changed in the model:
 - **Rear wheels.** Each now has the second omni wheel on the outer face of its flange, turned 15°, half the 30° spacing of its 12 rollers. Together the pair is 24 mm wide.
-- **Cross members.** The low-side channel is now a copy of the full U-channel and its quad block mounts. The two channels span 240 mm, the deck's length, which puts the new one just ahead of the motors.
+- **Cross members.** The low-side channel is now a copy of the full U-channel and its quad block mounts. The two channels span 240 mm, the deck's length, which puts the new one ahead of the centre axle.
 - **Deck.** The plywood sits on the rails over both cross members.
 - **Height.** The deck top is 91 mm above the floor (rail tops at 86 mm plus 5 mm of plywood), and the URDF's `deck_link` moved up to it.
 
 The fit check turned up one clash: in the kit's layout, the new mounts land on the screw head that holds each belt-tensioner pulley. On the robot one of those parts must sit a little differently, so that's a question for Brian.
 
 ![red-crash base model with the deck](images/base-iso-deck.png)
+
+**7:50 PM, the motors were on the wrong side.** Brian spotted that the model had the motors too far forward. On red-crash they sit two large holes further back, on the other side of the gears that drive the centre axle. The kit has one motor pair on each side of those gears, 24 mm away. The model had kept the forward pair, so the AI swapped it for the rear pair. It also took out the forward pair's gears and mounting screws, which the earlier version had left floating where the removed pair used to be.
