@@ -438,12 +438,23 @@ if args.env:
     bb = UsdGeom.BBoxCache(Usd.TimeCode.Default(), ["default", "render"]).ComputeWorldBound(env_prim).ComputeAlignedRange()
     size = bb.GetSize()
     env_xf = UsdGeom.Xformable(env_root)
-    sc = 0.01 if max(size[0], size[1]) > 500 else 1.0  # centimeter-unit assets
-    env_scale_op = env_xf.AddScaleOp(); env_scale_op.Set(Gf.Vec3f(sc, sc, sc))
+    # units and up axis come from the asset's own layer metadata (a reference does not convert them)
+    lay = Sdf.Layer.FindOrOpen(url)
+    mpu = float(lay.pseudoRoot.GetInfo("metersPerUnit")) if lay and lay.pseudoRoot.HasInfo("metersPerUnit") else 1.0
+    up = str(lay.pseudoRoot.GetInfo("upAxis")) if lay and lay.pseudoRoot.HasInfo("upAxis") else "Z"
+    sc = mpu
+    print(f"[gen_cans] env metersPerUnit {mpu} upAxis {up}", flush=True)
+    # op order: world shift (meters, outermost), then up-axis rotation, then unit scale
     env_tr_op = env_xf.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble, "shift")
     env_tr_op.Set(Gf.Vec3d(0, 0, 0))
-    bmin = np.array(bb.GetMin()) * sc
-    bmax = np.array(bb.GetMax()) * sc
+    if up == "Y":
+        env_xf.AddRotateXOp(UsdGeom.XformOp.PrecisionFloat, "yup").Set(90.0)
+    env_scale_op = env_xf.AddScaleOp(); env_scale_op.Set(Gf.Vec3f(sc, sc, sc))
+    for _ in range(5):
+        app.update()
+    bb = UsdGeom.BBoxCache(Usd.TimeCode.Default(), ["default", "render"]).ComputeWorldBound(env_root).ComputeAlignedRange()
+    bmin = np.array(bb.GetMin())
+    bmax = np.array(bb.GetMax())
     print(f"[gen_cans] env bbox {bmin.round(2)} {bmax.round(2)} scale {sc}", flush=True)
     for prim in Usd.PrimRange(env_prim):
         if prim.IsA(UsdGeom.Mesh) or prim.IsA(UsdGeom.Gprim):
@@ -480,7 +491,7 @@ if args.env:
     print(f"[gen_cans] floor z {zf} ({cnts.max()} of {len(zs)} hits); {len(env_lights)} env lights", flush=True)
     if abs(zf) > 1e-3:
         timeline.stop()
-        env_tr_op.Set(Gf.Vec3d(0, 0, -zf / sc))  # applied before the scale, so in the asset's units
+        env_tr_op.Set(Gf.Vec3d(0, 0, -zf))  # outermost op, so in meters
         for _ in range(5):
             app.update()
         timeline.play()
