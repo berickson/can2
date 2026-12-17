@@ -9,14 +9,27 @@ belong to goBILDA.
 
 Changes for red-crash, all as timeline features in the file: the stock 96 mm
 wheels, the inner pair of the four 5203 motors, and the stock wheel screws and
-washers are removed; the 120 mm wheels are placed on the kit's hubs. Confirmed
-against the robot: the Rhino and omni wheels are where red-crash has them, and
-its motors are the kit's 5203s, one pair instead of two. red-crash's
-other mods (plywood deck, electronics, bumpers) are not modelled.
+washers are removed; the 120 mm wheels are placed on the kit's hubs, with two
+omni wheels on each rear hub-shaft, one either side of the flange and turned
+15 degrees so their rollers alternate (kit step 6). The kit's low-side cross
+channel and its dual block mounts are replaced by a second 11-hole U-channel
+on quad block mounts, a copy of the first moved 192 mm forward, so the two
+cross members span 240 mm overall. A 5 mm plywood deck (PlywoodDeck, 360 x
+240 mm) sits on the rails over both cross members. Confirmed against the
+robot: the Rhino and omni wheels are where red-crash has them, and its motors
+are the kit's 5203s, one pair instead of two; the deck and cross members are
+as described by its builder. red-crash's other mods (electronics, bumpers)
+are not modelled.
+
+Known clash: the new rear quad block mounts overlap the head of the screw that
+holds each belt tensioner idler (kit step 12), at Y = -204. On the robot one
+of them must sit differently; the model leaves both where the kit and the
+240 mm span put them.
 
 Axes: X across (+X is the robot's left), Y along the rails (-Y is forward, the
 traction-wheel end), Z up, Z = 0 at the top of the frame rails. The centre
-wheels touch the floor at Z = -86 mm.
+wheels touch the floor at Z = -86 mm; the deck top is at Z = +5 mm, 91 mm
+above the floor.
 
 The RViz meshes and URDF made from it are in the red-crash repo,
 src/red_crash_description (jazzy branch).

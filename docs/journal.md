@@ -157,3 +157,20 @@ The AI's proposal: cans are round, so find the rim, not corners. Keypoints on th
 
 - Asked for a bigger batch of the training renders to eyeball.
 - Drew 48 random frames with their labels as six contact sheets in `docs/images/sim-review/`: near, mid and far standing cans, lying cans, partial cans, and empty frames.
+
+**7:30 PM, the deck and the rear wheels in the base model.** Brian gave the details the base model was missing:
+- A 5 mm plywood deck, about 240 mm front to back and 360 mm across.
+- Two identical cross members, where the kit has one full U-channel and one low-side channel.
+- Two stacked omni wheels on each side at the back.
+
+The AI checked the kit's assembly guide: step 6 puts two omni wheels on each hub-shaft, one either side of its flange, turned so the rollers alternate and together roll like one wide wheel.
+
+What changed in the model:
+- **Rear wheels.** Each now has the second omni wheel on the outer face of its flange, turned 15°, half the 30° spacing of its 12 rollers. Together the pair is 24 mm wide.
+- **Cross members.** The low-side channel is now a copy of the full U-channel and its quad block mounts. The two channels span 240 mm, the deck's length, which puts the new one just ahead of the motors.
+- **Deck.** The plywood sits on the rails over both cross members.
+- **Height.** The deck top is 91 mm above the floor (rail tops at 86 mm plus 5 mm of plywood), and the URDF's `deck_link` moved up to it.
+
+The fit check turned up one clash: in the kit's layout, the new mounts land on the screw head that holds each belt-tensioner pulley. On the robot one of those parts must sit a little differently, so that's a question for Brian.
+
+![red-crash base model with the deck](images/base-iso-deck.png)

@@ -57,7 +57,7 @@ red-crash already has the base, compute, camera and audio the contest needs, run
 Still to check on the robot:
 
 - [ ] Does the drive stop on its own when commands stop?
-- [x] Deck height: the base model built from goBILDA's STEP file puts the top of the frame rails 86 mm above the floor (the centre wheels sit 2 mm lower than the ends, on the kit's drop-center plates). The plywood deck adds its thickness on top.
+- [x] Deck height: the base model built from goBILDA's STEP file puts the top of the frame rails 86 mm above the floor (the centre wheels sit 2 mm lower than the ends, on the kit's drop-center plates). The 5 mm plywood deck puts its top at 91 mm.
 - [ ] How the Orange Pi and RoboClaw are fed from the 3S pack, and how long one pack lasts.
 
 ## Arm choice
