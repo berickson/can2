@@ -182,3 +182,5 @@ The fit check turned up one clash: in the kit's layout, the new mounts land on t
 **8:15 PM, the control tower.** Brian described red-crash's control tower: a 5-hole goBILDA U-channel standing on the front cross member, with goBILDA's 144 mm round aluminum baseplate on top. Centring it was awkward because the 10-hole cross member has no hole at its middle, so he drilled extra holes to bolt it on. The AI added both parts from goBILDA's models. The top of the plate comes out 241 mm above the floor, and the robot description gained a frame there, `tower_top_link`, ready for the camera head. The electronics on the deck are left out for now.
 
 ![red-crash base model with the control tower](images/base-iso-tower.png)
+
+**8:25 PM, a clash cleared.** The screws holding the kit's belt-tensioner pulleys ran into the front cross member's mounting blocks. Brian said the tensioner doesn't need to be exact, so the AI removed just those two screws. The rest of the overlaps in the model come from goBILDA's own parts, such as screws drawn into threaded holes.

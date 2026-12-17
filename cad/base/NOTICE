@@ -32,10 +32,11 @@ U-channel upright, with the 144 mm baseplate on top (plate top at Z = +155 mm,
 and its mounting pieces are not modelled. red-crash's other mods (electronics
 on the deck, bumpers) are not modelled yet.
 
-Known clash: the new rear quad block mounts overlap the head of the screw that
-holds each belt tensioner idler (kit step 12), at Y = -204. On the robot one
-of them must sit differently; the model leaves both where the kit and the
-240 mm span put them.
+The screw that holds each belt tensioner idler (kit step 12), at Y = -204,
+ran into the front cross member's quad block mounts, so those two screws are
+removed (RemoveTensionerScrewsHittingQuadBlocks); the idlers stay. The
+remaining overlaps in the file are goBILDA's own: screws modelled into tapped
+holes, and parts inside the omni wheels and motors.
 
 Axes: X across (+X is the robot's left), Y along the rails (-Y is forward, the
 traction-wheel end), Z up, Z = 0 at the top of the frame rails. The centre
