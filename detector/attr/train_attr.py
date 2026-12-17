@@ -51,9 +51,51 @@ def edge_flag(box, W, H):
     return float(x0 <= 1 or y0 <= 1 or x1 >= W - 1 or y1 >= H - 1)
 
 
+# Real Roboflow crops (CC BY 4.0): class -> (color, brand); -1 = unknown (no loss for that head).
+RF_ATTR = {
+    "nandine-mrpzn__coke-classification-rbzab": {"diet": ("silver", "diet_coke"), "original": ("red", "coke")},
+    "chohui__coke_can": {"coke_can": ("red", "coke")},
+    "new-workspace-ihwlk__coke-cans": {"Coke Can 355ml": ("red", "coke"), "Sprite Can 355ml": ("green", "none"),
+                                       "Fanta Can 355ml": (None, "none")},
+}
+
+
+def roboflow_items(root, every=1, offset=0):
+    import ast
+
+    items = []
+    root = Path(root).expanduser()
+    for ds, cmap in RF_ATTR.items():
+        d = root / ds
+        line = next(ln for ln in (d / "data.yaml").read_text().splitlines() if ln.startswith("names:"))
+        names = ast.literal_eval(line.split(":", 1)[1].strip())
+        lfs = sorted(d.glob("*/labels/*.txt"))
+        for j, lf in enumerate(lfs):
+            if j % every != offset:
+                continue
+            imgs = list(lf.parent.parent.joinpath("images").glob(lf.stem + ".*"))
+            if not imgs:
+                continue
+            im = cv2.imread(str(imgs[0]))
+            if im is None:
+                continue
+            H, W = im.shape[:2]
+            for row in lf.read_text().split("\n"):
+                p = row.split()
+                if len(p) != 5 or names[int(p[0])] not in cmap:
+                    continue
+                x, y, w, h = map(float, p[1:])
+                if w * W < 24 or h * H < 24:
+                    continue
+                col, br = cmap[names[int(p[0])]]
+                box = [(x - w / 2) * W, (y - h / 2) * H, (x + w / 2) * W, (y + h / 2) * H]
+                items.append((str(imgs[0]), box, W, H, COLORS.index(col) if col else -1, BRANDS.index(br), -1))
+    return items
+
+
 class Crops(torch.utils.data.Dataset):
-    def __init__(self, dirs, train):
-        self.items = []
+    def __init__(self, dirs, train, extra=()):
+        self.items = list(extra)
         for d in dirs:
             d = Path(d).expanduser()
             for jf in sorted((d / "labels").glob("*.json")):
@@ -85,7 +127,7 @@ class Crops(torch.utils.data.Dataset):
             if random.random() < 0.5:
                 x = x[:, ::-1].copy()
         t = torch.from_numpy(x).permute(2, 0, 1).float() / 255.0
-        return t, torch.tensor(edge_flag(b, W, H)), col, br, part
+        return t, torch.tensor(edge_flag(b, W, H)), col, br, part  # -1 = unknown label
 
 
 class AttrNet(nn.Module):
@@ -112,24 +154,32 @@ def main():
     ap.add_argument("--val", nargs="+", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--epochs", type=int, default=12)
+    ap.add_argument("--roboflow", default=None, help="add real Roboflow crops (every 5th held out for val)")
     args = ap.parse_args()
     out = Path(args.out).expanduser()
     out.mkdir(parents=True, exist_ok=True)
-    tr, va = Crops(args.train, True), Crops(args.val, False)
-    print("train crops", len(tr), "val crops", len(va))
+    rf_tr = rf_va = []
+    if args.roboflow:
+        rf_tr = [it for k in range(1, 5) for it in roboflow_items(args.roboflow, 5, k)]
+        rf_va = roboflow_items(args.roboflow, 5, 0)
+        rf_tr = rf_tr * 3  # few real crops next to ~100k sim ones: weight them up
+    tr, va = Crops(args.train, True, rf_tr), Crops(args.val, False)
+    va_real = Crops([], False, rf_va) if rf_va else None
+    print("train crops", len(tr), "val crops", len(va), "real val crops", len(rf_va))
     dl = torch.utils.data.DataLoader(tr, batch_size=128, shuffle=True, num_workers=8, drop_last=True)
     dv = torch.utils.data.DataLoader(va, batch_size=256, num_workers=8)
     net = AttrNet().cuda()
     opt = torch.optim.AdamW(net.parameters(), lr=1e-3, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, 2e-3, total_steps=args.epochs * len(dl))
-    ce, bce = nn.CrossEntropyLoss(), nn.BCEWithLogitsLoss()
+    ce, bce = nn.CrossEntropyLoss(ignore_index=-1), nn.BCEWithLogitsLoss(reduction="none")
     best = 0
     for ep in range(args.epochs):
         net.train()
         for x, _, c, b, p in dl:
             x, c, b, p = x.cuda(), c.cuda(), b.cuda(), p.float().cuda()
             oc, ob, op = net(x)
-            loss = ce(oc, c) + 0.5 * ce(ob, b) + bce(op, p)
+            pm = (p >= 0).float()
+            loss = ce(oc, c) + 0.5 * ce(ob, b) + (bce(op, p.clamp(min=0)) * pm).sum() / pm.sum().clamp(min=1)
             opt.zero_grad()
             loss.backward()
             opt.step()
@@ -144,11 +194,24 @@ def main():
                 cp += ((op.cpu() > 0).long() == p).sum().item()
                 n += len(c)
         acc = (cc / n, cb / n, cp / n)
-        print(f"epoch {ep} loss {loss.item():.3f} val color {acc[0]:.4f} brand {acc[1]:.4f} partial {acc[2]:.4f}", flush=True)
+        real = ""
+        if va_real is not None:
+            rn = rc = rb = rcn = 0
+            with torch.no_grad():
+                for x, _, c, b, p in torch.utils.data.DataLoader(va_real, batch_size=256, num_workers=4):
+                    oc, ob, _ = net(x.cuda())
+                    m = c >= 0
+                    rc += (oc.argmax(1).cpu()[m] == c[m]).sum().item(); rcn += m.sum().item()
+                    rb += (ob.argmax(1).cpu() == b).sum().item(); rn += len(b)
+            real = f" | real color {rc / max(rcn, 1):.4f} brand {rb / max(rn, 1):.4f}"
+            acc = acc + (rc / max(rcn, 1), rb / max(rn, 1))
+        print(f"epoch {ep} loss {loss.item():.3f} val color {acc[0]:.4f} brand {acc[1]:.4f} partial {acc[2]:.4f}{real}", flush=True)
         if sum(acc) > best:
             best = sum(acc)
             torch.save(net.state_dict(), out / "best.pt")
-            (out / "val.json").write_text(json.dumps({"epoch": ep, "color": acc[0], "brand": acc[1], "partial": acc[2]}))
+            (out / "val.json").write_text(json.dumps({"epoch": ep, "color": acc[0], "brand": acc[1], "partial": acc[2],
+                                                      "real_color": acc[3] if len(acc) > 3 else None,
+                                                      "real_brand": acc[4] if len(acc) > 4 else None}))
 
 
 if __name__ == "__main__":

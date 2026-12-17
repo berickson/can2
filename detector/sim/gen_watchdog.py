@@ -20,8 +20,9 @@ ap.add_argument("--name", required=True)
 ap.add_argument("--seeds", type=int, nargs="+", required=True)
 ap.add_argument("--frames", type=int, required=True)
 ap.add_argument("--stall", type=int, default=150)
-ap.add_argument("--startup", type=int, default=600)
+ap.add_argument("--startup", type=int, default=1200)
 ap.add_argument("--extra", default="")
+ap.add_argument("--max-restarts", type=int, default=6)
 args = ap.parse_args()
 
 here = Path(__file__).resolve().parent
@@ -30,7 +31,9 @@ data = Path(os.environ.get("CAN_DATA", Path.home() / "can_data"))
 for seed in args.seeds:
     run = f"{args.name}_s{seed}"
     out = data / "sim" / run
-    while True:
+    restarts = 0
+    while restarts <= args.max_restarts:
+        restarts += 1
         done = len(list((out / "labels").glob("*.json"))) if out.exists() else 0
         if done >= args.frames:
             break
@@ -53,4 +56,5 @@ for seed in args.seeds:
                 subprocess.run(["docker", "kill", cname], capture_output=True)
                 p.wait()
         print(f"[watchdog] {run}: container exited at {last}/{args.frames}", flush=True)
-    print(f"[watchdog] {run}: complete", flush=True)
+    done = len(list((out / "labels").glob("*.json"))) if out.exists() else 0
+    print(f"[watchdog] {run}: {'complete' if done >= args.frames else 'GAVE UP'} at {done}/{args.frames}", flush=True)

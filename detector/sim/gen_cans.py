@@ -40,10 +40,18 @@ parser.add_argument("--seed", type=int, default=0)
 parser.add_argument("--textures", default="/data/textures")
 parser.add_argument("--width", type=int, default=1280)
 parser.add_argument("--height", type=int, default=720)
-# Original OAK-D color camera (IMX378): Luxonis lists HFOV 69 deg for the 16:9 modes.
-parser.add_argument("--hfov", type=float, default=69.0)
-parser.add_argument("--eval", action="store_true", help="eval layout: no lying cans, even distance spread")
+# Original OAK-D color camera (IMX378) at 1280x720: the unit's EEPROM calibration gives fx 987.6 px
+# (HFOV 65.9 deg); v1 used the 69 deg datasheet figure. Focal length is jittered per frame.
+parser.add_argument("--hfov", type=float, default=65.9)
+parser.add_argument("--hfov-jitter", type=float, default=0.03, help="relative focal-length jitter per frame")
+parser.add_argument("--eval", action="store_true", help="eval layout: even distance spread")
+parser.add_argument("--no-lying", action="store_true", help="no lying cans (v1 eval layout)")
+parser.add_argument("--env", default=None, help="NVIDIA environment USD (path under the Isaac assets root, or URL)")
+parser.add_argument("--tb-every", type=int, default=0, help="debug: dump the Python stack every N seconds")
 args, _ = parser.parse_known_args()
+if args.tb_every:
+    import faulthandler
+    faulthandler.dump_traceback_later(args.tb_every, repeat=True, file=sys.stderr)
 
 from isaacsim import SimulationApp  # noqa: E402
 
@@ -51,12 +59,12 @@ app = SimulationApp({"headless": True, "renderer": "RayTracedLighting", "width":
 
 import omni.replicator.core as rep  # noqa: E402
 import omni.usd  # noqa: E402
-from pxr import Gf, Sdf, UsdGeom, UsdLux, UsdShade, Vt  # noqa: E402
+from pxr import Gf, Sdf, Usd, UsdGeom, UsdLux, UsdPhysics, UsdShade, Vt  # noqa: E402
 
 rng = np.random.default_rng(args.seed)
 W, H = args.width, args.height
-FX = (W / 2) / math.tan(math.radians(args.hfov) / 2)
-FY = FX
+FX0 = (W / 2) / math.tan(math.radians(args.hfov) / 2)
+FX = FY = FX0
 CX, CY = W / 2, H / 2
 
 CAN_H = 0.122
@@ -72,7 +80,8 @@ out = Path(args.out)
 (out / "labels").mkdir(parents=True, exist_ok=True)
 
 tex_root = Path(args.textures)
-labels_by_kind = {k: sorted(str(p) for p in (tex_root / "label").glob(f"{k}_*.png")) for k in ("coke", "diet", "red", "green", "blue")}
+LABEL_KINDS = ("coke", "diet", "red", "green", "blue", "busyred", "busygreen", "busyblue", "busysilver")
+labels_by_kind = {k: sorted(str(p) for p in (tex_root / "label").glob(f"{k}_*.png")) for k in LABEL_KINDS}
 floor_tex = sorted(str(p) for p in (tex_root / "floor").glob("*.png"))
 wall_tex = sorted(str(p) for p in (tex_root / "wall").glob("*.png"))
 assert floor_tex and wall_tex and all(labels_by_kind.values()), f"textures missing under {tex_root}"
@@ -86,12 +95,17 @@ root = UsdGeom.Xform.Define(stage, "/World")
 
 
 # ---------------------------------------------------------------- materials
-def make_material(path, color=(0.5, 0.5, 0.5), tex=None, metallic=0.0, rough=0.5, tile=1.0):
+def make_material(path, color=(0.5, 0.5, 0.5), tex=None, metallic=0.0, rough=0.5, tile=1.0, clearcoat=0.0, emissive=None):
     mat = UsdShade.Material.Define(stage, path)
     sh = UsdShade.Shader.Define(stage, path + "/pbr")
     sh.CreateIdAttr("UsdPreviewSurface")
     sh.CreateInput("metallic", Sdf.ValueTypeNames.Float).Set(metallic)
     sh.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(rough)
+    if clearcoat:
+        sh.CreateInput("clearcoat", Sdf.ValueTypeNames.Float).Set(clearcoat)
+        sh.CreateInput("clearcoatRoughness", Sdf.ValueTypeNames.Float).Set(0.03)
+    if emissive is not None:
+        sh.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*emissive))
     dc = sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f)
     dc.Set(Gf.Vec3f(*color))
     st = UsdShade.Shader.Define(stage, path + "/st")
@@ -181,13 +195,19 @@ top_profile = [(R_BODY, 0.104), (0.031, 0.110), (0.0285, 0.116), (R_LID, 0.120),
 
 # One material per texture, created once. Swapping texture files on a live material
 # every frame crashed RTX with GPU page faults, so frames rebind materials instead.
-label_mats = {kind: [make_material(f"/World/Looks/label_{kind}_{i}", tex=t, rough=float(rng.uniform(0.15, 0.6)),
-                                   metallic=float(rng.uniform(0.0, 0.4)))
+# Can print is metallic ink on aluminum: glossy, often quite metallic.
+label_mats = {kind: [make_material(f"/World/Looks/label_{kind}_{i}", tex=t, rough=float(rng.uniform(0.08, 0.5)),
+                                   metallic=float(rng.uniform(0.0, 0.85)))
                      for i, t in enumerate(files)] for kind, files in labels_by_kind.items()}
-floor_mats = [make_material(f"/World/Looks/floor_{i}", tex=t, rough=float(rng.uniform(0.25, 0.9)), tile=float(rng.uniform(6, 30)))
-              for i, t in enumerate(floor_tex)]
+# Each floor texture as a matte and a polished (clear-coated, reflective) version.
+floor_mats_matte = [make_material(f"/World/Looks/floor_m{i}", tex=t, rough=float(rng.uniform(0.35, 0.9)), tile=float(rng.uniform(6, 30)))
+                    for i, t in enumerate(floor_tex)]
+floor_mats_gloss = [make_material(f"/World/Looks/floor_g{i}", tex=t, rough=float(rng.uniform(0.03, 0.2)), tile=float(rng.uniform(6, 30)),
+                                  clearcoat=1.0) for i, t in enumerate(floor_tex)]
 wall_mats = [make_material(f"/World/Looks/wall_{i}", tex=t, rough=0.8) for i, t in enumerate(wall_tex)]
-metal_mat = make_material("/World/Looks/aluminum", color=(0.75, 0.76, 0.78), metallic=1.0, rough=0.25)
+metal_mats = [make_material(f"/World/Looks/aluminum_{i}", color=tuple(float(x) for x in rng.uniform(0.6, 0.85) * rng.uniform(0.97, 1.03, 3)),
+                            metallic=1.0, rough=float(rng.uniform(0.05, 0.35))) for i in range(8)]
+dark_mat = make_material("/World/Looks/opening", color=(0.01, 0.01, 0.01), rough=0.9)
 
 cans = []
 for k in range(MAX_CANS):
@@ -196,7 +216,12 @@ for k in range(MAX_CANS):
     body = revolve(p + "/body", body_profile)
     bottom = revolve(p + "/bottom", metal_profile, segs=48)
     top = revolve(p + "/top", top_profile, segs=48)
-    cans.append({"prim": x.GetPrim(), "path": p, "body": body.GetPrim(), "ends": [bottom.GetPrim(), top.GetPrim()]})
+    # pull tab and (on opened cans) the dark drinking hole, on the recessed lid
+    tab = UsdGeom.Cube.Define(stage, p + "/tab"); tab.CreateSizeAttr(1.0)
+    hole = UsdGeom.Cube.Define(stage, p + "/hole"); hole.CreateSizeAttr(1.0)
+    bind(hole.GetPrim(), dark_mat)
+    cans.append({"prim": x.GetPrim(), "path": p, "body": body.GetPrim(), "ends": [bottom.GetPrim(), top.GetPrim()],
+                 "tab": tab.GetPrim(), "hole": hole.GetPrim()})
 
 # Floor, walls, tape, paper, distractors.
 floor = UsdGeom.Mesh.Define(stage, "/World/floor")
@@ -239,11 +264,48 @@ for k in range(MAX_DIST):
     bind(g.GetPrim(), m)
     distractors.append((g, m, kind))
 
+# Can look-alikes (negatives, never labeled): jars with lids, bottles, cups, plain tubes.
+LOOKALIKES = {
+    "jar": ([(0.0, 0.0), (0.030, 0.0), (0.032, 0.005), (0.032, 0.085), (0.028, 0.090)],
+            [(0.0295, 0.086), (0.030, 0.086), (0.030, 0.106), (0.0, 0.106)]),
+    "bottle": ([(0.0, 0.0), (0.032, 0.0), (0.033, 0.005), (0.033, 0.14), (0.020, 0.18), (0.012, 0.20), (0.012, 0.215)],
+               [(0.013, 0.212), (0.0135, 0.212), (0.0135, 0.228), (0.0, 0.228)]),
+    "cup": ([(0.0, 0.0), (0.027, 0.0), (0.040, 0.11), (0.038, 0.11), (0.025, 0.004), (0.0, 0.004)], None),
+    "tube": ([(0.0, 0.0), (0.031, 0.0), (0.031, 0.125), (0.0, 0.125)], None),
+}
+lookalikes = []
+for k in range(6):
+    kind = list(LOOKALIKES)[k % 4]
+    p = f"/World/look_{k}"
+    x = UsdGeom.Xform.Define(stage, p)
+    bprof, cprof = LOOKALIKES[kind]
+    b = revolve(p + "/body", bprof, segs=48)
+    mb = make_material(f"/World/Looks/look_b{k}", color=(0.5, 0.5, 0.5))
+    bind(b.GetPrim(), mb)
+    mc = None
+    if cprof:
+        c = revolve(p + "/cap", cprof, segs=48)
+        mc = make_material(f"/World/Looks/look_c{k}", color=(0.9, 0.9, 0.9))
+        bind(c.GetPrim(), mc)
+    lookalikes.append({"prim": x.GetPrim(), "kind": kind, "mb": mb, "mc": mc})
+
+# Bright openings (doors / windows at a hallway end) and ceiling fixtures: emissive panels, so they
+# show up in the image and, on polished floors, as glare in the floor's reflection.
+panels = []
+for k in range(8):
+    g = UsdGeom.Mesh.Define(stage, f"/World/panel_{k}")
+    g.CreatePointsAttr([(-0.5, -0.5, 0), (0.5, -0.5, 0), (0.5, 0.5, 0), (-0.5, 0.5, 0)])
+    g.CreateFaceVertexCountsAttr([4]); g.CreateFaceVertexIndicesAttr([0, 1, 2, 3])
+    g.CreateDoubleSidedAttr(True)
+    m = make_material(f"/World/Looks/panel_{k}", color=(0, 0, 0), emissive=(1, 1, 1))
+    bind(g.GetPrim(), m)
+    panels.append((g, m))
+
 # Lights.
 dome = UsdLux.DomeLight.Define(stage, "/World/dome")
 sun = UsdLux.DistantLight.Define(stage, "/World/sun")
 lamps = []
-for k in range(3):
+for k in range(5):
     l = UsdLux.RectLight.Define(stage, f"/World/lamp_{k}")
     l.CreateWidthAttr(0.6); l.CreateHeightAttr(1.2)
     lamps.append(l)
@@ -264,6 +326,121 @@ ann_seg.attach(rp)
 rep.orchestrator.set_capture_on_play(False)
 
 import cv2  # noqa: E402  (bundled with Isaac Sim's python)
+
+# ---------------------------------------------------------------- NVIDIA environment (optional)
+ENV = None
+env_lights = []
+FLOOR_TOL = 0.012
+
+
+def floor_free(xy, r):
+    return True
+
+
+def env_free_xy(clearance):
+    raise RuntimeError("no environment")
+
+
+if args.env:
+    import carb  # noqa: E402
+    import omni.timeline  # noqa: E402
+    from omni.physx import get_physx_scene_query_interface  # noqa: E402
+
+    url = args.env
+    if "://" not in url and not url.startswith("/data"):
+        try:
+            from isaacsim.storage.native import get_assets_root_path
+            root_url = get_assets_root_path()
+        except Exception:
+            root_url = None
+        root_url = root_url or "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.0"
+        url = root_url.rstrip("/") + "/" + url.lstrip("/")
+    print("[gen_cans] env", url, flush=True)
+    # the asset's root may carry its own transform ops, so scale/shift it through a parent Xform
+    env_root = UsdGeom.Xform.Define(stage, "/World/envroot").GetPrim()
+    env_prim = stage.DefinePrim("/World/envroot/env", "Xform")
+    env_prim.GetReferences().AddReference(url)
+    for _ in range(30):
+        app.update()
+    bb = UsdGeom.BBoxCache(Usd.TimeCode.Default(), ["default", "render"]).ComputeWorldBound(env_prim).ComputeAlignedRange()
+    size = bb.GetSize()
+    env_xf = UsdGeom.Xformable(env_root)
+    sc = 0.01 if max(size[0], size[1]) > 500 else 1.0  # centimeter-unit assets
+    env_scale_op = env_xf.AddScaleOp(); env_scale_op.Set(Gf.Vec3f(sc, sc, sc))
+    env_tr_op = env_xf.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble, "shift")
+    env_tr_op.Set(Gf.Vec3d(0, 0, 0))
+    bmin = np.array(bb.GetMin()) * sc
+    bmax = np.array(bb.GetMax()) * sc
+    print(f"[gen_cans] env bbox {bmin.round(2)} {bmax.round(2)} scale {sc}", flush=True)
+    for prim in Usd.PrimRange(env_prim):
+        if prim.IsA(UsdGeom.Mesh) or prim.IsA(UsdGeom.Gprim):
+            UsdPhysics.CollisionAPI.Apply(prim)
+            if prim.IsA(UsdGeom.Mesh):
+                UsdPhysics.MeshCollisionAPI.Apply(prim).CreateApproximationAttr("none")
+        if prim.HasAPI(UsdLux.LightAPI) or prim.IsA(UsdLux.BoundableLightBase) or prim.IsA(UsdLux.NonboundableLightBase):
+            la = UsdLux.LightAPI(prim)
+            v = la.GetIntensityAttr().Get()
+            if v:
+                sky = prim.IsA(UsdLux.DomeLight) or prim.IsA(UsdLux.DistantLight)
+                env_lights.append((la, float(v), sky))
+    UsdPhysics.Scene.Define(stage, "/World/physics")
+    timeline = omni.timeline.get_timeline_interface()
+    timeline.play()
+    for _ in range(10):
+        app.update()
+    sq = get_physx_scene_query_interface()
+
+    def cast(o, d, dist):
+        h = sq.raycast_closest(carb.Float3(*[float(x) for x in o]), carb.Float3(*[float(x) for x in d]), float(dist))
+        return (float(h["distance"]), np.array(h["position"])) if h["hit"] else (None, None)
+
+    # floor height: the most common height hit by downward rays from 1 m
+    zs = []
+    for _ in range(3000):
+        xy = rng.uniform(bmin[:2], bmax[:2])
+        dd, pos = cast([xy[0], xy[1], 1.0], [0, 0, -1], 3.0)
+        if dd is not None and abs(pos[2]) < 0.6:
+            zs.append(round(pos[2], 2))
+    assert zs, "no floor found under the environment"
+    vals, cnts = np.unique(zs, return_counts=True)
+    zf = float(vals[cnts.argmax()])
+    print(f"[gen_cans] floor z {zf} ({cnts.max()} of {len(zs)} hits); {len(env_lights)} env lights", flush=True)
+    if abs(zf) > 1e-3:
+        timeline.stop()
+        env_tr_op.Set(Gf.Vec3d(0, 0, -zf / sc))  # applied before the scale, so in the asset's units
+        for _ in range(5):
+            app.update()
+        timeline.play()
+        for _ in range(10):
+            app.update()
+
+    def floor_free(xy, r):
+        """Bare floor at xy for a footprint of radius r: nothing on top (from 1.2 m) and floor around it."""
+        dd, pos = cast([xy[0], xy[1], 1.2], [0, 0, -1], 2.0)
+        if dd is None or abs(pos[2]) > FLOOR_TOL:
+            return False
+        for a in np.linspace(0, 2 * np.pi, 6, endpoint=False):
+            p = np.array([xy[0] + r * math.cos(a), xy[1] + r * math.sin(a), 0.25])
+            dd, pos = cast(p, [0, 0, -1], 1.0)
+            if dd is None or abs(pos[2]) > FLOOR_TOL:
+                return False
+        return True
+
+    def env_free_xy(clearance):
+        for _ in range(20000):
+            xy = rng.uniform(bmin[:2], bmax[:2])
+            if not floor_free(xy, 0.15):
+                continue
+            if cast([xy[0], xy[1], 0.3], [0, 0, 1], 6.0)[0] is None:
+                continue  # indoors only: there must be a ceiling overhead
+            if all(cast([xy[0], xy[1], 0.3], [math.cos(a), math.sin(a), 0], clearance)[0] is None
+                   for a in np.linspace(0, 2 * np.pi, 8, endpoint=False)):
+                return xy
+        raise RuntimeError("no free floor found for the camera")
+
+    ENV = url
+    for prim in [floor.GetPrim()] + [w.GetPrim() for w in walls]:
+        set_visible(prim, False)
 
 
 # ---------------------------------------------------------------- helpers
@@ -308,21 +485,54 @@ def can_surface_points(R, t, n=48):
 
 
 def random_can_kind():
+    """(texture kind, color class). Painted contest cans, busy commercial print, coke/diet look-alikes."""
+    # Contest plan: natural (unpainted) commercial cans; painted cans are the fallback, so kept as a minority.
     r = rng.random()
-    if r < 0.6:
-        return "painted", ["red", "green", "blue"][rng.integers(3)]
-    return ("coke", "red") if r < 0.82 else ("diet", "silver")
+    if r < 0.15:
+        c = ["red", "green", "blue"][rng.integers(3)]
+        return c, c
+    if r < 0.65:
+        c = ["red", "green", "blue", "silver"][rng.integers(4)]
+        return "busy" + c, c
+    return ("coke", "red") if r < 0.83 else ("diet", "silver")
+
+
+def kelvin_rgb(k):
+    """Approximate blackbody color (0-1 RGB) for 1000-12000 K."""
+    t = k / 100.0
+    r = 255.0 if t <= 66 else 329.7 * (t - 60) ** -0.1332
+    g = 99.47 * math.log(t) - 161.1 if t <= 66 else 288.1 * (t - 60) ** -0.0755
+    b = 255.0 if t >= 66 else (0.0 if t <= 19 else 138.5 * math.log(t - 10) - 305.0)
+    return np.clip(np.array([r, g, b]) / 255.0, 0, 1)
+
+
+def light_temp():
+    """Indoor light color temperature: warm LED/incandescent to cool fluorescent/daylight LED."""
+    return float(rng.choice([rng.uniform(2700, 3500), rng.uniform(3500, 4500), rng.uniform(4500, 6500)]))
 
 
 # ---------------------------------------------------------------- frame loop
 def randomize_scene():
+    global FX, FY
+    FX = FY = FX0 * (1 + rng.uniform(-args.hfov_jitter, args.hfov_jitter))
+    cam.GetFocalLengthAttr().Set(FX * HAP / W)
     # Camera on red-crash's pan-tilt: optical center about 0.2-0.35 m up (deck 84 mm
     # plus the pan-tilt), tilted from level to steeply down.
     cam_h = rng.uniform(0.20, 0.36)
     pitch = -math.radians(rng.uniform(5, 65))
     roll = math.radians(rng.normal(0, 1.5))
-    yaw = rng.uniform(-math.pi, math.pi)
-    cam_t = np.array([rng.uniform(-1, 1), rng.uniform(-1, 1), cam_h])
+    hallway = ENV is None and rng.random() < 0.5
+    hall_dir = rng.uniform(-math.pi, math.pi)
+    if hallway and rng.random() < 0.6:
+        # look along the hallway (often toward the bright end), with some spread
+        yaw = hall_dir + rng.choice([0.0, math.pi]) + rng.normal(0, 0.35)
+    else:
+        yaw = rng.uniform(-math.pi, math.pi)
+    if ENV is not None:
+        xy = env_free_xy(clearance=0.3)
+        cam_t = np.array([xy[0], xy[1], cam_h])
+    else:
+        cam_t = np.array([rng.uniform(-1, 1), rng.uniform(-1, 1), cam_h])
     R_usd, R_cv = camera_pose(cam_h, yaw, pitch, roll)
     set_pose(cam.GetPrim(), R_usd, cam_t)
 
@@ -330,30 +540,79 @@ def randomize_scene():
     fwd_h = np.array([fwd[0], fwd[1], 0.0]); fwd_h /= np.linalg.norm(fwd_h)
     side_h = np.cross([0, 0, 1.0], fwd_h)
 
-    # Floor, walls and props.
-    bind(floor.GetPrim(), floor_mats[rng.integers(len(floor_mats))])
-    room = rng.uniform(3.0, 6.0)
-    for k, c in enumerate(walls):
-        a = k * math.pi / 2 + yaw
-        center = cam_t[:2] + room * np.array([math.cos(a), math.sin(a)]) + rng.uniform(-0.5, 0.5, 2)
-        Rz = rot_z(a)
-        set_pose(c.GetPrim(), Rz @ np.diag([0.1, 2 * room + 2, 3.0]), [center[0], center[1], 1.5])
-        bind(c.GetPrim(), wall_mats[rng.integers(len(wall_mats))])
-        set_visible(c.GetPrim(), rng.random() < 0.85)
+    # Floor, walls and props (procedural scenes only; an NVIDIA environment brings its own).
+    for g, m in panels:
+        set_visible(g.GetPrim(), False)
+    if ENV is None:
+        pool = floor_mats_gloss if rng.random() < 0.45 else floor_mats_matte
+        bind(floor.GetPrim(), pool[rng.integers(len(pool))])
+        if hallway:
+            # corridor 1.2-2.8 m wide along hall_dir, end walls 3-12 m away, often a bright door/window at an end
+            width = rng.uniform(1.2, 2.8)
+            hd = np.array([math.cos(hall_dir), math.sin(hall_dir)])
+            hn = np.array([-hd[1], hd[0]])
+            off = rng.uniform(-0.4, 0.4) * width  # camera not always centered
+            ends = (rng.uniform(3, 12), rng.uniform(3, 12))
+            specs = [(hall_dir, cam_t[:2] + hn * (width / 2 + off), 40.0), (hall_dir, cam_t[:2] - hn * (width / 2 - off), 40.0),
+                     (hall_dir + math.pi / 2, cam_t[:2] + hd * ends[0], width + 0.4),
+                     (hall_dir + math.pi / 2, cam_t[:2] - hd * ends[1], width + 0.4)]
+            wm = wall_mats[rng.integers(len(wall_mats))]
+            for c, (a, center, L) in zip(walls, specs):
+                set_pose(c.GetPrim(), rot_z(a) @ np.diag([L, 0.1, 3.0]), [center[0], center[1], 1.5])
+                bind(c.GetPrim(), wm)
+                set_visible(c.GetPrim(), True)
+            # door / window at the end walls: daylight 5000-7500 K, very bright relative to the room
+            pi_ = 0
+            for e, sign in ((0, 1), (1, -1)):
+                if rng.random() < 0.6:
+                    g, m = panels[pi_]; pi_ += 1
+                    dw, dh = rng.uniform(0.8, min(width, 2.0)), rng.uniform(1.9, 2.6)
+                    cpos = cam_t[:2] + sign * hd * (ends[e] - 0.06) + hn * (off + rng.uniform(-0.3, 0.3) * (width - dw))
+                    R = rot_z(hall_dir + math.pi / 2) @ np.array([[1.0, 0, 0], [0, 0, 1], [0, 1, 0]])
+                    set_pose(g.GetPrim(), R @ np.diag([dw, dh, 1.0]), [cpos[0], cpos[1], dh / 2])
+                    m["sh"].GetInput("emissiveColor").Set(Gf.Vec3f(*(kelvin_rgb(rng.uniform(5000, 7500)) * rng.uniform(3, 30)).tolist()))
+                    set_visible(g.GetPrim(), True)
+            # ceiling fixtures in a row down the corridor (tubes / LED troffers)
+            if rng.random() < 0.8:
+                temp = kelvin_rgb(light_temp()) * rng.uniform(2, 15)
+                spacing = rng.uniform(1.5, 3.5)
+                z = rng.uniform(2.4, 3.0)
+                start = rng.uniform(0, spacing)
+                for g, m in panels[pi_:]:
+                    d = -ends[1] + start
+                    if d > ends[0]:
+                        break
+                    cpos = cam_t[:2] + hd * d + hn * off
+                    set_pose(g.GetPrim(), rot_z(hall_dir) @ np.diag([rng.choice([1.2, 0.6]), rng.choice([0.15, 0.6]), 1.0]), [cpos[0], cpos[1], z])
+                    m["sh"].GetInput("emissiveColor").Set(Gf.Vec3f(*temp.tolist()))
+                    set_visible(g.GetPrim(), True)
+                    start += spacing
+        else:
+            room = rng.uniform(3.0, 6.0)
+            for k, c in enumerate(walls):
+                a = k * math.pi / 2 + yaw
+                center = cam_t[:2] + room * np.array([math.cos(a), math.sin(a)]) + rng.uniform(-0.5, 0.5, 2)
+                Rz = rot_z(a)
+                set_pose(c.GetPrim(), Rz @ np.diag([0.1, 2 * room + 2, 3.0]), [center[0], center[1], 1.5])
+                bind(c.GetPrim(), wall_mats[rng.integers(len(wall_mats))])
+                set_visible(c.GetPrim(), rng.random() < 0.85)
 
     # Contest-style tape lines (19 mm black, sometimes yellow) and the white paper target.
     for c, m in tapes:
         if rng.random() < 0.5:
             L = rng.uniform(0.5, 3.0)
             center = cam_t[:2] + fwd_h[:2] * rng.uniform(0.3, 3.0) + side_h[:2] * rng.uniform(-1.5, 1.5)
+            if not floor_free(center, 0.05):
+                set_visible(c.GetPrim(), False)
+                continue
             a = rng.uniform(0, math.pi)
             set_pose(c.GetPrim(), rot_z(a) @ np.diag([L, 0.019, 0.0008]), [center[0], center[1], 0.0004])
             set_color(m, (0.02, 0.02, 0.02) if rng.random() < 0.75 else (0.85, 0.75, 0.05))
             set_visible(c.GetPrim(), True)
         else:
             set_visible(c.GetPrim(), False)
-    if rng.random() < 0.3:
-        center = cam_t[:2] + fwd_h[:2] * rng.uniform(0.5, 3.0) + side_h[:2] * rng.uniform(-1.5, 1.5)
+    center = cam_t[:2] + fwd_h[:2] * rng.uniform(0.5, 3.0) + side_h[:2] * rng.uniform(-1.5, 1.5)
+    if rng.random() < 0.3 and floor_free(center, 0.15):
         set_pose(paper.GetPrim(), rot_z(rng.uniform(0, math.pi)) @ np.diag([0.279, 0.216, 0.0005]), [center[0], center[1], 0.0003])
         set_visible(paper.GetPrim(), True)
     else:
@@ -367,7 +626,7 @@ def randomize_scene():
         if k >= n_cans:
             set_visible(can["prim"], False)
             continue
-        lying = (not args.eval) and rng.random() < 0.25
+        lying = (not args.no_lying) and rng.random() < 0.25
         xy = None
         want_full = rng.random() < 0.7  # otherwise anywhere, often cut by the frame edge
         for _ in range(200):
@@ -390,6 +649,8 @@ def randomize_scene():
                 m = 0.06 * W if lying else 2
                 if (z <= 0).any() or uv[:, 0].min() < m or uv[:, 1].min() < m or uv[:, 0].max() > W - m or uv[:, 1].max() > H - m:
                     continue
+            if not floor_free(cand, 0.075 if lying else 0.04):
+                continue
             if all(np.linalg.norm(cand - q) > 0.075 + (0.07 if (lying or ql) else 0) for q, ql in placed):
                 xy = cand
                 break
@@ -409,17 +670,28 @@ def randomize_scene():
         set_pose(can["prim"], R * scale, t)
         set_visible(can["prim"], True)
         kind, color = random_can_kind()
-        mats = label_mats[color if kind == "painted" else kind]
+        mats = label_mats[kind]
         m = mats[rng.integers(len(mats))]
         bind(can["body"], m)
-        ends = m if (kind == "painted" and rng.random() < 0.7) else metal_mat  # painted all over, lid included
+        metal = metal_mats[rng.integers(len(metal_mats))]
+        painted = kind in ("red", "green", "blue")
+        ends = m if (painted and rng.random() < 0.1) else metal  # lids and bottoms are almost always bare aluminum
         for e in can["ends"]:
             bind(e, ends)
+        # pull tab (always) and the drinking hole (opened cans), at a random spot around the lid
+        ta = rng.uniform(0, 2 * math.pi)
+        Rt = rot_z(ta)
+        set_pose(can["tab"], Rt @ np.diag([0.021, 0.012, 0.0015]), Rt @ np.array([0.005, 0, 0.1188]))
+        bind(can["tab"], ends if rng.random() < 0.3 else metal)
+        opened = rng.random() < 0.6
+        set_pose(can["hole"], Rt @ np.diag([0.015, 0.011, 0.0008]), Rt @ np.array([-0.0125, 0, 0.1183]))
+        set_visible(can["hole"], opened)
+        kind = {"red": "painted", "green": "painted", "blue": "painted"}.get(kind, kind)
         records.append({"k": k, "R": R, "t": t, "lying": lying, "kind": kind, "color": color, "scale": scale})
 
     # Distractor props: anything but a can.
     for g, m, kind in distractors:
-        if rng.random() < 0.55:
+        if rng.random() < (0.55 if ENV is None else 0.2):
             s = rng.uniform(0.04, 0.4, 3)
             if kind in ("sphere",):
                 s[:] = s[0]
@@ -430,7 +702,7 @@ def randomize_scene():
                     s[0] = s[1] = rng.choice([0.03, 0.2])
             d = rng.uniform(0.3, 4.0)
             xy = cam_t[:2] + fwd_h[:2] * d + side_h[:2] * rng.uniform(-1.3, 1.3) * d * 0.7
-            if any(np.linalg.norm(xy - q) < 0.08 + s[:2].max() / 2 for q, _ in placed):
+            if any(np.linalg.norm(xy - q) < 0.08 + s[:2].max() / 2 for q, _ in placed) or not floor_free(xy, s[:2].max() / 2):
                 set_visible(g.GetPrim(), False)
                 continue
             set_pose(g.GetPrim(), rot_z(rng.uniform(0, 6.3)) @ np.diag(s), [xy[0], xy[1], s[2] / 2])
@@ -445,19 +717,63 @@ def randomize_scene():
         else:
             set_visible(g.GetPrim(), False)
 
+    # Look-alike negatives near the cans: same size class, different shape details.
+    for la in lookalikes:
+        if rng.random() > 0.45:
+            set_visible(la["prim"], False)
+            continue
+        ok = False
+        for _ in range(40):
+            d = rng.uniform(0.25, 3.0)
+            xy = cam_t[:2] + fwd_h[:2] * d + side_h[:2] * rng.uniform(-1, 1) * d * 0.6
+            if floor_free(xy, 0.06) and all(np.linalg.norm(xy - q) > 0.13 for q, _ in placed):
+                ok = True
+                break
+        if not ok:
+            set_visible(la["prim"], False)
+            continue
+        placed.append((xy, True))
+        sc = rng.uniform(0.75, 1.35)
+        if rng.random() < 0.2:  # on its side
+            R = rot_z(rng.uniform(0, 6.3)) @ np.array([[0, 0, 1.0], [0, 1, 0], [-1.0, 0, 0]])
+            t = np.array([xy[0], xy[1], 0.033 * sc])
+        else:
+            R, t = rot_z(rng.uniform(0, 6.3)), np.array([xy[0], xy[1], 0.0])
+        set_pose(la["prim"], R * sc, t)
+        set_color(la["mb"], rng.uniform(0.02, 0.95, 3) if rng.random() < 0.6 else
+                  [(0.7, 0.05, 0.05), (0.05, 0.5, 0.1), (0.05, 0.15, 0.7), (0.75, 0.75, 0.75)][rng.integers(4)])
+        la["mb"]["sh"].GetInput("roughness").Set(float(rng.uniform(0.05, 0.8)))
+        la["mb"]["sh"].GetInput("metallic").Set(float(rng.choice([0.0, 0.0, 0.8])))
+        if la["mc"]:
+            set_color(la["mc"], (0.92, 0.92, 0.9) if rng.random() < 0.5 else rng.uniform(0.02, 0.95, 3))
+        set_visible(la["prim"], True)
+
+    if ENV is not None:
+        for l, base, sky in env_lights:
+            # the scene's sky lights the outdoors; indoors it only leaks through windows
+            l.GetIntensityAttr().Set(float(base * (rng.uniform(0.02, 0.3) if sky else rng.uniform(0.4, 2.0))))
+            if not sky:
+                l.CreateEnableColorTemperatureAttr(True)
+                l.CreateColorTemperatureAttr(light_temp())
+
     # Lighting: indoor fluorescent/LED hallway most of the time, sometimes dim or harsh.
-    dome.CreateIntensityAttr(float(rng.uniform(100, 1500)))
+    dome.CreateIntensityAttr(float(rng.uniform(100, 1500) if ENV is None else rng.uniform(0, 400)))
     dome.CreateColorAttr(Gf.Vec3f(*[float(x) for x in rng.uniform(0.85, 1.0, 3)]))
-    sun_on = rng.random() < 0.3
+    sun_on = rng.random() < (0.3 if ENV is None else 0.1)
     sun.CreateIntensityAttr(float(rng.uniform(500, 3000)) if sun_on else 0.0)
     set_pose(sun.GetPrim(), rot_z(rng.uniform(0, 6.3)) @ rot_x(rng.uniform(0.1, 1.0)), [0, 0, 0])
     for l in lamps:
-        on = rng.random() < 0.7
-        l.CreateIntensityAttr(float(rng.uniform(2000, 15000)) if on else 0.0)
-        temp = rng.uniform(0.85, 1.0, 3)
-        l.CreateColorAttr(Gf.Vec3f(*[float(x) for x in temp]))
+        on = rng.random() < (0.7 if ENV is None else 0.8)
+        l.CreateIntensityAttr(float(rng.uniform(1000, 15000)) if on else 0.0)
+        l.CreateColorAttr(Gf.Vec3f(1.0, 1.0, 1.0))
+        l.CreateEnableColorTemperatureAttr(True)
+        l.CreateColorTemperatureAttr(light_temp())
         xy = cam_t[:2] + rng.uniform(-2.5, 2.5, 2)
-        set_pose(l.GetPrim(), rot_z(rng.uniform(0, 6.3)), [xy[0], xy[1], rng.uniform(2.3, 3.0)])
+        z = rng.uniform(2.3, 3.0)
+        if ENV is not None:  # just under the ceiling above that spot
+            dd, pos = cast([xy[0], xy[1], 0.3], [0, 0, 1], 6.0)
+            z = pos[2] - 0.05 if dd is not None else 2.5
+        set_pose(l.GetPrim(), rot_z(rng.uniform(0, 6.3)), [xy[0], xy[1], z])
 
     return cam_t, R_cv, records
 
@@ -564,8 +880,12 @@ for f in range(args.frames):
     cam_t, R_cv, records = randomize_scene()  # always draw, so the rng sequence is the same on resume
     if (out / "labels" / f"{args.seed:03d}_{f:06d}.json").exists():
         continue
-    rep.orchestrator.step(rt_subframes=6)
-    rgb = ann_rgb.get_data()[..., :3]
+    for attempt in range(5):
+        rep.orchestrator.step(rt_subframes=6)
+        rgb = ann_rgb.get_data()[..., :3]
+        if rgb.std() > 8 and 18 < rgb.mean() < 225 and (rgb.max(-1) > 250).mean() < 0.35:
+            break
+        cam_t, R_cv, records = randomize_scene()  # blank view (inside geometry, black or blown out): redraw
     seg = ann_seg.get_data()
     ids = seg["data"].astype(np.uint32)
     id2path = seg["info"]["idToLabels"]

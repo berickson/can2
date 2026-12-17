@@ -100,6 +100,77 @@ def painted(color_name, i):
     return rgb
 
 
+def busy(color_name, i):
+    """Commercial-looking can print in one color class: a dominant hue (incl. maroon reds,
+    light/dark blues), a logo, white/metal areas, a nutrition-facts panel, barcode, small print."""
+    r = rng.uniform
+    hue = {"red": [(0, 6), (170, 180)], "green": [(40, 85)], "blue": [(95, 128)], "silver": None}[color_name]
+    if hue is None:
+        g = r(150, 220)
+        base = np.array([g, g, g * r(0.97, 1.04)])
+        if r() < 0.4:  # light teal/blue tinted silver, like sparkling water cans
+            base = base * np.array([r(0.8, 0.95), r(0.95, 1.0), 1.0])
+    else:
+        lo, hi = hue[int(rng.integers(len(hue)))]
+        hsv = np.uint8([[[r(lo, hi) % 180, r(120, 255), r(70, 235)]]])
+        base = cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB)[0, 0].astype(np.float32)
+    img = np.ones((LH, LW, 3), np.float32) * base
+    img *= (0.85 + 0.3 * noise(LH, LW, int(r(64, 256)), 3))[..., None]
+    accent = rng.uniform(0, 255, 3)
+    for k in range(int(rng.integers(1, 3))):  # logo panel, repeated around the can
+        x0 = int(LW * (k / 2 + r(0, 0.2)))
+        cy = int(LH * r(0.3, 0.6))
+        cv2.ellipse(img, (x0 + 110, cy), (int(r(60, 130)), int(r(40, 90))), r(-15, 15), 0, 360,
+                    tuple(float(x) for x in (accent if r() < 0.6 else (245, 245, 245))), -1, cv2.LINE_AA)
+        for j in range(int(r(3, 8))):  # lettering strokes over the logo
+            cv2.line(img, (x0 + 40 + j * 22, cy - 25), (x0 + 50 + j * 22, cy + 25), (20, 20, 20) if r() < 0.5 else (250, 250, 250),
+                     int(r(4, 9)), cv2.LINE_AA)
+    if r() < 0.6:  # stripes / bands
+        y = int(LH * r(0.05, 0.9))
+        cv2.rectangle(img, (0, y), (LW, y + int(r(8, 40))), tuple(float(x) for x in rng.uniform(0, 255, 3)), -1)
+    # nutrition facts panel + barcode, on one side of the can
+    nx = int(r(0, LW - 200))
+    ny = int(LH * r(0.2, 0.4))
+    cv2.rectangle(img, (nx, ny), (nx + int(r(120, 180)), ny + int(LH * r(0.35, 0.5))), (240, 240, 235), -1)
+    for j in range(14):
+        yy = ny + 8 + j * int(r(9, 13))
+        cv2.line(img, (nx + 6, yy), (nx + int(r(60, 170)), yy), (30, 30, 30), 2)
+    bx = nx + int(r(190, 260)) if nx + 300 < LW else max(nx - 120, 0)
+    cv2.rectangle(img, (bx, ny), (bx + 70, ny + 50), (245, 245, 245), -1)
+    for j in range(30):
+        if rng.random() < 0.6:
+            cv2.line(img, (bx + 4 + 2 * j, ny + 4), (bx + 4 + 2 * j, ny + 40), (10, 10, 10), 1)
+    for _ in range(int(r(4, 12))):  # small print
+        x, y = int(r(0, LW - 120)), int(r(0, LH - 10))
+        cv2.line(img, (x, y), (x + int(r(40, 120)), y), (20, 20, 20) if r() < 0.6 else (240, 240, 240), int(r(1, 3)))
+    return img
+
+
+def wood_planks(i):
+    """Glossy hardwood: planks with grain, staggered joints, per-plank tone."""
+    W = 1024
+    r = rng.uniform
+    base = np.array([r(90, 190), r(45, 110), r(20, 70)])
+    img = np.zeros((W, W, 3), np.float32)
+    n_rows = int(rng.integers(4, 9))
+    ph = W // n_rows
+    for row in range(n_rows):
+        x = -int(r(0, W))
+        while x < W:
+            L = int(r(250, 700))
+            tone = base * r(0.75, 1.2)
+            grain = cv2.resize(rng.random((4, 64)).astype(np.float32), (max(L, 1), ph), interpolation=cv2.INTER_CUBIC)
+            fine = cv2.resize(rng.random((ph // 2 + 1, 6)).astype(np.float32), (max(L, 1), ph), interpolation=cv2.INTER_LINEAR)
+            plank = tone * (0.75 + 0.35 * grain + 0.15 * fine)[..., None]
+            a, b = max(x, 0), min(x + L, W)
+            if b > a:
+                img[row * ph:(row + 1) * ph, a:b] = plank[:, a - x:b - x]
+                img[row * ph:(row + 1) * ph, a:a + 2] *= 0.55
+            x += L
+        img[row * ph:row * ph + 2] *= 0.55
+    return img
+
+
 def floor_tile(i):
     """Blotchy gray hallway tile (like the contest floor), with grout lines sometimes."""
     W = 1024
@@ -137,6 +208,9 @@ def main(out):
         save(diet_like(i), out / "label" / f"diet_{i:02d}.png")
         for c in ("red", "green", "blue"):
             save(painted(c, i), out / "label" / f"{c}_{i:02d}.png")
+        for c in ("red", "green", "blue", "silver"):
+            save(busy(c, i), out / "label" / f"busy{c}_{i:02d}.png")
+        save(wood_planks(i), out / "floor" / f"wood_{i:02d}.png")
     for i in range(60):
         save(floor_tile(i), out / "floor" / f"floor_{i:02d}.png")
     for i in range(30):
