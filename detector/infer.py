@@ -60,7 +60,8 @@ class CanPipeline:
         crops = []
         for j in range(len(boxes)):
             c = {"box": [round(float(x), 1) for x in boxes[j]], "pose": "standing" if cls[j] == 0 else "lying",
-                 "conf": round(float(bconf[j]), 3), "keypoints": np.round(kxy[j], 1).tolist()}
+                 "conf": round(float(bconf[j]), 3), "keypoints": np.round(kxy[j], 1).tolist(),
+                 "kconf": np.round(kcf[j], 3).tolist()}
             if cls[j] == 0:
                 p = floor_from_rays(K, R_cv, cam_t, kxy[j], kcf[j])
             else:
