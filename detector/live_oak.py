@@ -11,6 +11,7 @@ PnP on the 8 rim keypoints (camera to can base centre, assumes a 66 mm can). Lyi
 Keys:  q quit | s save frame (raw + annotated) | a toggle auto-save every 2 s | m switch model | k keypoint ids
        1 / 2 / 3  save a frame tagged as a measured 0.5 / 1.0 / 2.0 m (camera lens to can center)
        , / .  lens position -/+ 3 (manual focus) | f  autofocus once on the center, then hold (read the lens position off the HUD)
+       e  toggle the auto-exposure cap (--max-exposure-ms): short exposures = less motion blur, more noise
 """
 import argparse
 import json
@@ -89,6 +90,8 @@ def main():
     ap.add_argument("--model", default="m1280")
     ap.add_argument("--conf", type=float, default=0.3)
     ap.add_argument("--fps", type=float, default=15, help="30 is unstable over USB2 / bus power")
+    ap.add_argument("--max-exposure-ms", type=float, default=10.0,
+                    help="cap auto-exposure (motion blur on a moving robot); 0 = no cap")
     ap.add_argument("--focus", default="129",
                     help="lens position 0-255 (default 129: sharp from 0.5 m to 2 m on the desktop unit; calibrated at 135), 'calib', or 'auto'")
     ap.add_argument("--save-dir", default=str(Path.home() / "can_data/real/oak_live"))
@@ -125,6 +128,10 @@ def main():
             lp = int(lp) if lp else 130
             ctrl.setManualFocus(lp)
             info["focus"] = {"manual_lens_position": lp, "source": a.focus}
+        cap_on = a.max_exposure_ms > 0
+        if cap_on:
+            ctrl.setAutoExposureLimit(int(a.max_exposure_ms * 1000))
+        info["max_exposure_ms"] = a.max_exposure_ms
         ctl_q = dev.getInputQueue("control")
         ctl_q.send(ctrl)
         lens = info["focus"]["manual_lens_position"] if isinstance(info["focus"], dict) else 130
@@ -154,7 +161,13 @@ def main():
             vis = frame.copy()
             draw(vis, cans, K, show_ids)
             now = time.time(); fps = 0.9 * fps + 0.1 / max(now - tprev, 1e-3); tprev = now
-            hud = "%s  %.0f fps  %d cans  lens %s%s" % (names[mi], fps, len(cans), lens_now, "  AUTO-SAVE" if auto else "")
+            try:
+                exp_ms, iso = msg.getExposureTime().total_seconds() * 1000, msg.getSensitivity()
+            except Exception:
+                exp_ms, iso = float("nan"), 0
+            hud = "%s  %.0f fps  %d cans  lens %s  exp %.1f ms%s iso %d%s" % (
+                names[mi], fps, len(cans), lens_now, exp_ms, " (cap %g)" % a.max_exposure_ms if cap_on else " (no cap)", iso,
+                "  AUTO-SAVE" if auto else "")
             cv2.putText(vis, hud, (10, H - 12), 0, 0.7, (0, 0, 0), 4, cv2.LINE_AA)
             cv2.putText(vis, hud, (10, H - 12), 0, 0.7, (0, 255, 255), 2, cv2.LINE_AA)
             if flash > 0:  # brief on-screen confirmation of a save
@@ -180,6 +193,11 @@ def main():
             if k in (ord(","), ord(".")):
                 lens = int(np.clip(lens_now + (3 if k == ord(".") else -3), 0, 255))
                 c = dai.CameraControl(); c.setManualFocus(lens); ctl_q.send(c)
+            if k == ord("e") and a.max_exposure_ms > 0:
+                cap_on = not cap_on
+                c = dai.CameraControl()
+                c.setAutoExposureLimit(int(a.max_exposure_ms * 1000) if cap_on else 132000)
+                ctl_q.send(c)
             if k == ord("f"):  # one autofocus sweep, then the lens stays where it landed
                 c = dai.CameraControl(); c.setAutoFocusMode(dai.CameraControl.AutoFocusMode.AUTO); c.setAutoFocusTrigger(); ctl_q.send(c)
             if k == ord("k"):
