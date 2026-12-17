@@ -6,16 +6,20 @@ belong to goBILDA.
   (https://www.gobilda.com/beeline-chassis-kit-v2/, STEP file)
 - 3601 Series Rhino Wheel, 14mm bore, 120mm diameter, 3601-0014-0120
 - 3604 Series Omni Wheel, 14mm bore, 120mm diameter, 3604-0014-0120
+- 1120 Series U-Channel, 10 hole, 264mm length, 1120-0010-0264
 
 Changes for red-crash, all as timeline features in the file: the stock 96 mm
 wheels, the forward pair of the four 5203 motors (red-crash keeps the pair
 behind the centre axle, with their gears and mounting screws), and the stock wheel screws and
 washers are removed; the 120 mm wheels are placed on the kit's hubs, with two
 omni wheels on each rear hub-shaft, one either side of the flange and turned
-15 degrees so their rollers alternate (kit step 6). The kit's low-side cross
-channel and its dual block mounts are replaced by a second 11-hole U-channel
-on quad block mounts, a copy of the first moved 192 mm forward, so the two
-cross members span 240 mm overall. A 5 mm plywood deck (PlywoodDeck, 360 x
+15 degrees so their rollers alternate (kit step 6). The kit's 11-hole cross
+channel and its low-side channel (with its dual block mounts) are replaced by
+two 10-hole U-channels (1120-0010-0264) on quad block mounts, 192 mm apart, so
+the two cross members span 240 mm overall. To suit the shorter channels each
+side of the frame, with its wheels and motor, is moved 12 mm inward: the frame
+is 360 mm across the outside of the rails (the kit's is 384 mm), and the centre
+wheels are 414 mm apart, the track red-crash's drive code uses. A 5 mm plywood deck (PlywoodDeck, 360 x
 240 mm) sits on the rails over both cross members. Confirmed against the
 robot: the Rhino and omni wheels are where red-crash has them, and its motors
 are the kit's 5203s, one pair instead of two; the deck and cross members are
