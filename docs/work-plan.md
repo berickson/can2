@@ -53,7 +53,7 @@ Decided Dec 15: the pan-tilt moves from the LewanSoul servos on the BusLinker to
 ### 4. Base mods
 
 - [x] 3D model of the base: goBILDA's STEP file for the BeeLine chassis kit with red-crash's two motors and 120 mm wheels, in [cad/base/](../cad/base/), and a URDF with meshes in red-crash's `red_crash_description` package (`ros2 launch red_crash_description view.launch.py`). The top of the frame rails is 86 mm above the floor, and the top of the 5 mm plywood deck 91 mm. Wheels, motors, both cross members and the deck confirmed against the robot.
-- [ ] Add what's been built onto red-crash since the kit to the base model (electronics, battery, camera mount; the plywood deck is in), so the model matches the robot.
+- [ ] Add what's been built onto red-crash since the kit to the base model (electronics, battery, camera mount; the plywood deck and the control tower are in), so the model matches the robot.
 - [ ] Decide: keep two-wheel drive or move to omni wheels.
 - [ ] Wheel odometry calibration: wheel diameter and track width, from a 360° spin and a 2 m straight run. Fuse the OAK-D IMU for heading.
 - [ ] Check that the drive stops on its own when commands stop.

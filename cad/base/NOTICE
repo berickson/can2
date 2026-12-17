@@ -7,6 +7,8 @@ belong to goBILDA.
 - 3601 Series Rhino Wheel, 14mm bore, 120mm diameter, 3601-0014-0120
 - 3604 Series Omni Wheel, 14mm bore, 120mm diameter, 3604-0014-0120
 - 1120 Series U-Channel, 10 hole, 264mm length, 1120-0010-0264
+- 1120 Series U-Channel, 5 hole, 144mm length, 1120-0005-0144
+- 1140 Series Aluminum Baseplate, 6mm thickness, 144mm diameter, 1140-0006-0144
 
 Changes for red-crash, all as timeline features in the file: the stock 96 mm
 wheels, the forward pair of the four 5203 motors (red-crash keeps the pair
@@ -23,8 +25,12 @@ wheels are 414 mm apart, the track red-crash's drive code uses. A 5 mm plywood d
 240 mm) sits on the rails over both cross members. Confirmed against the
 robot: the Rhino and omni wheels are where red-crash has them, and its motors
 are the kit's 5203s, one pair instead of two; the deck and cross members are
-as described by its builder. red-crash's other mods (electronics, bumpers)
-are not modelled.
+as described by its builder. A control tower stands on
+the deck over the front cross member, centred across the robot: a 5-hole
+U-channel upright, with the 144 mm baseplate on top (plate top at Z = +155 mm,
+241 mm above the floor). The channel's open side faces the rear in the model,
+and its mounting pieces are not modelled. red-crash's other mods (electronics
+on the deck, bumpers) are not modelled yet.
 
 Known clash: the new rear quad block mounts overlap the head of the screw that
 holds each belt tensioner idler (kit step 12), at Y = -204. On the robot one
