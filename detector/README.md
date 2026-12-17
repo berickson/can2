@@ -59,3 +59,33 @@ Model: YOLO11m-pose at 1280 px, 40 epochs on 15,000 renders plus 1,222 Open Imag
 - **Lying cans:** about 1 mm median up close and about 1 cm at 3 m, with the exact camera pose ([results/m1280_v1_val_lying/eval.md](results/m1280_v1_val_lying/eval.md)).
 - **Attribute net** (sim validation crops): color 98.6%, brand 98.4% (on look-alike labels only), partial 98.7%.
 - **Real photos:** on Open Images photos (close-up product shots, unlike the robot's view), the epoch-9 weights found 79% of labeled cans at 64% precision. Real accuracy can't be measured until there are photos with known can positions.
+
+### OAK-D candidate: YOLO11n-pose at 640 px
+
+2.7M parameters, 60 epochs ([results/n640_v1/eval.md](results/n640_v1/eval.md)):
+
+- 100% recall on full cans out to 4 m and 0.025 false positives per image.
+- Floor error at 0.4-0.6 m is 0.9 mm with the exact camera pose and 4.3 mm with PnP under a ±0.5° pose error. At 2.5-3 m it is 1.4 cm and 4.2 cm.
+- Close up it is nearly as good as the 1280 px model; it loses ground past about 1.5 m.
+
+## On the OAK-D
+
+The original OAK-D (RVC2) runs FP16 blobs from OpenVINO 2022.3, the last OpenVINO version with Myriad X support. [oak/export_rvc2.sh](oak/export_rvc2.sh) goes from Ultralytics to ONNX to IR to blob, compiling offline with Luxonis's converter image. Both stages compile:
+
+| model | input | blob | notes |
+| --- | --- | --- | --- |
+| YOLO11n-pose (detector) | 640x384 BGR U8 | 6.0 MB, 6 SHAVEs | The FP16 IR matches the PyTorch model to within 0.03 px. |
+| Attribute net | 128x128 BGR U8 crop | 4.1 MB, 4 SHAVEs | [attr/export_attr.py](attr/export_attr.py) swaps HardSigmoid/HardSwish, which the Myriad compiler lacks, for identical relu6 forms. |
+
+Output of the detector blob: (1, 30, 5040), one column per anchor. Rows 0-3 are the box (cx, cy, w, h in input pixels), rows 4-5 the class scores (standing, lying), and rows 6-29 the 8 keypoints as (x, y, visibility logit). The Luxonis YOLO pose parser should decode it on-device. The blobs are under `~/can_data/runs/n640_v1/weights/` and `~/can_data/attr/v1/` on the desktop, not in git.
+
+## Open items
+
+- **Real-world accuracy is unmeasured.** Everything above is in sim with perfect intrinsics. Next step: photos of real cans from the robot camera at taped, measured floor spots.
+- **The camera pose sets the accuracy limit.** A ±0.5° camera tilt error costs more than the detector does. Calibrate the pan-tilt zero and the camera mount, or estimate the floor plane from the cans themselves: PnP gives each can's up-axis, which is the floor normal in camera coordinates. Until then, PnP (or the fused estimate) is the safer choice beyond about 0.5 m.
+- **Intrinsics are datasheet values.** The real color-camera calibration should come from the OAK-D's EEPROM, and the sim and eval should be rerun with it. Lens distortion isn't modeled.
+- **Camera height and tilt ranges are estimates** until the base model gives the deck height.
+- **Device speed is unmeasured.** No OAK-D was attached to the desktop, so detector FPS and the two-stage DepthAI pipeline still need testing.
+- **Brand is trained on look-alike textures only.** The Coke vs Diet Coke set on Roboflow (CC BY 4.0) needs an API key. Real-photo crops would also help color under real lighting.
+- **Sim-to-real gaps:** no camera noise, motion blur or real can wear (dents, glare) yet. On real close-up photos the model reached 79% recall and 64% precision (epoch 9). Adding a few hundred real robot-view photos would help most.
+

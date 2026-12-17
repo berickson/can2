@@ -135,3 +135,20 @@ The AI's proposal: cans are round, so find the rim, not corners. Keypoints on th
   - At grasp range (0.4–0.6 m), the floor-position error is 2.3 mm median when the camera pose is exact.
 - **The camera pose limits accuracy, not the detector.** With 0.5° of noise added to camera tilt, the floor-ray method drifts to 7 mm at 0.5 m and 6 cm at 2 m, because a ray hitting the floor at a shallow angle amplifies tilt error. PnP from the can's own size doesn't use the floor plane, and it stays around 2 cm at 2 m. Blending the two by their expected errors gives 4.2 mm median at 0.5 m and 2–7 cm at 2–3 m.
 - **OAK-D path.** A YOLO11n-pose blob compiled for the original OAK-D: ONNX, then OpenVINO 2022.3 IR, then Luxonis's offline compiler. It needed `MYRIAD_ENABLE_MX_BOOT NO` to compile without a camera attached. Speed on the device is still to be measured.
+
+**Detector v1 done (evening).** Training and evaluation finished. All numbers are from Isaac Sim renders the model never saw. Details and a plot are in [detector/README.md](../detector/README.md).
+
+- **Large model (YOLO11m-pose, 1280 px).**
+  - Finds every fully visible can out to 4 m, with very few false alarms.
+  - Floor-position error at grasp range is 0.6 mm median with the exact camera pose, and 4.3 mm at 2.5-3 m.
+  - With 0.5° of camera tilt noise, the best method (PnP from the can's outline) gives 4 mm at 0.5 m and 2.6 cm at 3 m.
+  - Lying cans come out at about 1 mm up close.
+- **Nano model (YOLO11n-pose, 640 px), the on-camera candidate.** Nearly as good up close (0.9 mm, or 4.3 mm with pose noise) and weaker past 1.5 m.
+- **On the camera.** The nano detector and the color/brand/partial network both compiled to Myriad X blobs. The Myriad compiler has no HardSigmoid, so the attribute network's MobileNetV3 activations were rewritten as identical relu6 forms.
+- **Lesson.** The keypoints are now precise enough that knowing the camera's tilt matters more than the detector.
+- **Open.**
+  - Real photos of cans at measured spots.
+  - Pan-tilt and camera-mount calibration.
+  - Real intrinsics from the camera.
+  - Speed on the device.
+  - Real brand data.
