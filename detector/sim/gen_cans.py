@@ -189,9 +189,79 @@ def set_visible(prim, vis):
 
 
 # Can: label band (body) + metal ends (bottom chamfer/dome, shoulder, lid).
-body_profile = [(R_BODY, Z_BOTTOM_RING), (R_BODY, 0.104)]
+# The print runs up through the neck taper to just under the lid seam; only the seam and lid are bare.
+body_profile = [(R_BODY, Z_BOTTOM_RING), (R_BODY, 0.104), (0.031, 0.110), (0.0285, 0.116)]
 metal_profile = [(0.0, 0.010), (0.022, 0.006), (0.025, 0.0), (0.030, 0.004), (R_BODY, Z_BOTTOM_RING)]
-top_profile = [(R_BODY, 0.104), (0.031, 0.110), (0.0285, 0.116), (R_LID, 0.120), (R_LID, CAN_H), (0.0255, CAN_H), (0.025, 0.118), (0.0, 0.118)]
+top_profile = [(0.0285, 0.116), (R_LID, 0.120), (R_LID, CAN_H), (0.0255, CAN_H), (0.025, 0.118), (0.0, 0.118)]
+Z_LID_PANEL = 0.118
+
+
+def extrude_ring(path, outer, inner, z0, z1):
+    """Flat part from a 2D outline with one hole, both sampled at the same angles around a point
+    inside the hole (outer must be star-shaped from it). Top, bottom and both side walls."""
+    n = len(outer)
+    pts = [Gf.Vec3f(float(x), float(y), z1) for x, y in outer] + [Gf.Vec3f(float(x), float(y), z1) for x, y in inner] + \
+          [Gf.Vec3f(float(x), float(y), z0) for x, y in outer] + [Gf.Vec3f(float(x), float(y), z0) for x, y in inner]
+    idx, cnt = [], []
+    for i in range(n):
+        j = (i + 1) % n
+        ot, it_, ob, ib = 0, n, 2 * n, 3 * n
+        idx += [ot + i, ot + j, it_ + j, it_ + i]          # top
+        idx += [ob + i, ib + i, ib + j, ob + j]            # bottom
+        idx += [ob + i, ob + j, ot + j, ot + i]            # outer wall
+        idx += [ib + i, it_ + i, it_ + j, ib + j]          # hole wall
+        cnt += [4, 4, 4, 4]
+    m = UsdGeom.Mesh.Define(stage, path)
+    m.CreatePointsAttr(pts); m.CreateFaceVertexCountsAttr(cnt); m.CreateFaceVertexIndicesAttr(idx)
+    m.CreateSubdivisionSchemeAttr("none"); m.CreateDoubleSidedAttr(True)
+    return m
+
+
+def disc(path, outline, z):
+    """Flat filled polygon (fan from its centroid)."""
+    c = np.mean(outline, 0)
+    pts = [Gf.Vec3f(float(c[0]), float(c[1]), z)] + [Gf.Vec3f(float(x), float(y), z) for x, y in outline]
+    n = len(outline)
+    idx = sum(([0, i + 1, (i + 1) % n + 1] for i in range(n)), [])
+    m = UsdGeom.Mesh.Define(stage, path)
+    m.CreatePointsAttr(pts); m.CreateFaceVertexCountsAttr([3] * n); m.CreateFaceVertexIndicesAttr(idx)
+    m.CreateSubdivisionSchemeAttr("none"); m.CreateDoubleSidedAttr(True)
+    return m
+
+
+def tab_outline(n=64):
+    """Pull tab seen from above, lid frame (rivet at the lid center): rounded body from the nose
+    (x -6 mm, over the opening) to the finger end (x +14 mm), 13 mm wide, finger hole near the end."""
+    hc = np.array([0.0085, 0.0])                       # finger hole center
+    x0, x1, hw, rc = -0.006, 0.014, 0.0065, 0.005      # outline extents, corner radius
+    outer, inner = [], []
+    for a in np.linspace(0, 2 * np.pi, n, endpoint=False):
+        d = np.array([math.cos(a), math.sin(a)])
+        # march along the ray from the hole center to the rounded-rectangle edge
+        lo, hi = 0.0, 0.03
+        for _ in range(30):
+            mid = (lo + hi) / 2
+            q = hc + d * mid
+            qx = min(max(q[0], x0 + rc), x1 - rc); qy = min(max(q[1], -hw + rc), hw - rc)
+            inside = (q[0] - qx) ** 2 + (q[1] - qy) ** 2 <= rc * rc and x0 <= q[0] <= x1 and abs(q[1]) <= hw
+            lo, hi = (mid, hi) if inside else (lo, mid)
+        outer.append(hc + d * lo)
+        inner.append(hc + d * np.array([0.0045, 0.0028]))
+    return np.array(outer), np.array(inner)
+
+
+def opening_outline(n=40):
+    """Teardrop drinking opening between the rivet and the rim, narrow end toward the center."""
+    pts = []
+    for a in np.linspace(0, 2 * np.pi, n, endpoint=False):
+        x = -0.0137 + 0.0075 * math.cos(a)
+        w = 0.0062 * (0.55 + 0.45 * (-0.0062 - x) / 0.015)  # wider toward the rim (more negative x)
+        pts.append((x, w * math.sin(a)))
+    return np.array(pts)
+
+
+TAB_OUTER, TAB_INNER = tab_outline()
+OPENING = opening_outline()
 
 # One material per texture, created once. Swapping texture files on a live material
 # every frame crashed RTX with GPU page faults, so frames rebind materials instead.
@@ -216,10 +286,13 @@ for k in range(MAX_CANS):
     body = revolve(p + "/body", body_profile)
     bottom = revolve(p + "/bottom", metal_profile, segs=48)
     top = revolve(p + "/top", top_profile, segs=48)
-    # pull tab and (on opened cans) the dark drinking hole, on the recessed lid
-    tab = UsdGeom.Cube.Define(stage, p + "/tab"); tab.CreateSizeAttr(1.0)
-    hole = UsdGeom.Cube.Define(stage, p + "/hole"); hole.CreateSizeAttr(1.0)
+    # pull tab and (on opened cans) the dark drinking opening, on the recessed lid panel
+    tabx = UsdGeom.Xform.Define(stage, p + "/tabx")
+    extrude_ring(p + "/tabx/tab", TAB_OUTER, TAB_INNER, Z_LID_PANEL + 0.0002, Z_LID_PANEL + 0.0010)
+    rivet = revolve(p + "/tabx/rivet", [(0.0, Z_LID_PANEL + 0.0016), (0.0018, Z_LID_PANEL + 0.0013), (0.0022, Z_LID_PANEL + 0.0010)], segs=16)
+    hole = disc(p + "/tabx/hole", OPENING, Z_LID_PANEL + 0.0001)
     bind(hole.GetPrim(), dark_mat)
+    tab = tabx
     cans.append({"prim": x.GetPrim(), "path": p, "body": body.GetPrim(), "ends": [bottom.GetPrim(), top.GetPrim()],
                  "tab": tab.GetPrim(), "hole": hole.GetPrim()})
 
@@ -681,10 +754,11 @@ def randomize_scene():
         # pull tab (always) and the drinking hole (opened cans), at a random spot around the lid
         ta = rng.uniform(0, 2 * math.pi)
         Rt = rot_z(ta)
-        set_pose(can["tab"], Rt @ np.diag([0.021, 0.012, 0.0015]), Rt @ np.array([0.005, 0, 0.1188]))
-        bind(can["tab"], ends if rng.random() < 0.3 else metal)
+        set_pose(can["tab"], Rt, np.zeros(3))
+        tm = metal_mats[rng.integers(len(metal_mats))]
+        for part in ("tab", "rivet"):
+            bind(stage.GetPrimAtPath(can["path"] + "/tabx/" + part), tm)
         opened = rng.random() < 0.6
-        set_pose(can["hole"], Rt @ np.diag([0.015, 0.011, 0.0008]), Rt @ np.array([-0.0125, 0, 0.1183]))
         set_visible(can["hole"], opened)
         kind = {"red": "painted", "green": "painted", "blue": "painted"}.get(kind, kind)
         records.append({"k": k, "R": R, "t": t, "lying": lying, "kind": kind, "color": color, "scale": scale})
