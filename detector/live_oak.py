@@ -9,6 +9,7 @@ The camera is handheld, so there is no camera pose: the distance shown for stand
 PnP on the 8 rim keypoints (camera to can base centre, assumes a 66 mm can). Lying cans show no distance.
 
 Keys:  q quit | s save frame (raw + annotated) | a toggle auto-save every 2 s | m switch model | k keypoint ids
+       1 / 2 / 3  save a frame tagged as a measured 0.5 / 1.0 / 2.0 m (camera lens to can center)
 """
 import argparse
 import json
@@ -43,6 +44,9 @@ def make_pipeline(fps):
     out = p.create(dai.node.XLinkOut)
     out.setStreamName("isp")
     cam.isp.link(out.input)
+    ctl = p.create(dai.node.XLinkIn)
+    ctl.setStreamName("control")
+    ctl.out.link(cam.inputControl)
     return p
 
 
@@ -84,6 +88,8 @@ def main():
     ap.add_argument("--model", default="m1280")
     ap.add_argument("--conf", type=float, default=0.3)
     ap.add_argument("--fps", type=float, default=15, help="30 is unstable over USB2 / bus power")
+    ap.add_argument("--focus", default="calib",
+                    help="'calib' = lock the lens where it was calibrated (intrinsics stay valid), 'auto', or a lens position 0-255")
     ap.add_argument("--save-dir", default=str(Path.home() / "can_data/real/oak_live"))
     a = ap.parse_args()
     save = Path(a.save_dir); save.mkdir(parents=True, exist_ok=True)
@@ -109,13 +115,24 @@ def main():
                 "board": calib.getEepromData().boardName, "size": [W, H], "K": K.tolist(),
                 "dist": dist, "hfov_deg": hfov}
         info["usb_speed"] = str(dev.getUsbSpeed())
+        ctrl = dai.CameraControl()
+        if a.focus == "auto":
+            ctrl.setAutoFocusMode(dai.CameraControl.AutoFocusMode.CONTINUOUS_VIDEO)
+            info["focus"] = "auto"
+        else:
+            lp = calib.getLensPosition(dai.CameraBoardSocket.CAM_A) if a.focus == "calib" else int(a.focus)
+            lp = int(lp) if lp else 130
+            ctrl.setManualFocus(lp)
+            info["focus"] = {"manual_lens_position": lp, "source": a.focus}
+        dev.getInputQueue("control").send(ctrl)
         print(json.dumps(info, indent=1))
         (save / "intrinsics.json").write_text(json.dumps(info, indent=1))
 
         q = dev.getOutputQueue("isp", maxSize=2, blocking=False)
         R0, t0 = camera_R(math.radians(30)), np.array([0, 0, 0.3])  # dummy pose (rays unused here)
         auto, last_auto, show_ids, fps, tprev = False, 0.0, False, 0.0, time.time()
-        win = "can detector (q quit, s save, a auto-save, m model, k ids)"
+        flash, last_tag = 0, ""
+        win = "can detector (q quit, s save, 1/2/3 save at 0.5/1/2 m, a auto-save, m model, k ids)"
         cv2.namedWindow(win, cv2.WINDOW_NORMAL); cv2.resizeWindow(win, W, H)
         while True:
             frame = q.get().getCvFrame()
@@ -132,16 +149,22 @@ def main():
             hud = "%s  %.0f fps  %d cans%s" % (names[mi], fps, len(cans), "  AUTO-SAVE" if auto else "")
             cv2.putText(vis, hud, (10, H - 12), 0, 0.7, (0, 0, 0), 4, cv2.LINE_AA)
             cv2.putText(vis, hud, (10, H - 12), 0, 0.7, (0, 255, 255), 2, cv2.LINE_AA)
+            if flash > 0:  # brief on-screen confirmation of a save
+                cv2.putText(vis, "SAVED" + (" " + last_tag if last_tag else ""), (W - 260, 50), 0, 1.2, (0, 255, 0), 3, cv2.LINE_AA)
+                flash -= 1
             cv2.imshow(win, vis)
             k = cv2.waitKey(1) & 0xFF
-            snap = k == ord("s") or (auto and now - last_auto > 2.0)
+            tag = {ord("1"): "_d050", ord("2"): "_d100", ord("3"): "_d200"}.get(k, "")
+            snap = k == ord("s") or bool(tag) or (auto and now - last_auto > 2.0)
             if snap:
-                stem = time.strftime("%Y%m%d_%H%M%S") + "_%03d" % int((now % 1) * 1000)
+                stem = time.strftime("%Y%m%d_%H%M%S") + "_%03d" % int((now % 1) * 1000) + tag
                 cv2.imwrite(str(save / f"{stem}.jpg"), frame, [cv2.IMWRITE_JPEG_QUALITY, 95])
                 cv2.imwrite(str(save / f"{stem}_det.jpg"), vis, [cv2.IMWRITE_JPEG_QUALITY, 85])
                 (save / f"{stem}.json").write_text(json.dumps({"model": names[mi], "cans": cans}))
                 last_auto = now
+                last_tag = {"_d050": "0.5 m", "_d100": "1.0 m", "_d200": "2.0 m"}.get(tag, "")
                 print("saved", stem, len(cans), "cans")
+                flash = 6
             if k == ord("q") or cv2.getWindowProperty(win, cv2.WND_PROP_VISIBLE) < 1:
                 break
             if k == ord("a"):
