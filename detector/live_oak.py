@@ -10,6 +10,7 @@ PnP on the 8 rim keypoints (camera to can base centre, assumes a 66 mm can). Lyi
 
 Keys:  q quit | s save frame (raw + annotated) | a toggle auto-save every 2 s | m switch model | k keypoint ids
        1 / 2 / 3  save a frame tagged as a measured 0.5 / 1.0 / 2.0 m (camera lens to can center)
+       , / .  lens position -/+ 3 (manual focus) | f  autofocus once on the center, then hold (read the lens position off the HUD)
 """
 import argparse
 import json
@@ -88,8 +89,8 @@ def main():
     ap.add_argument("--model", default="m1280")
     ap.add_argument("--conf", type=float, default=0.3)
     ap.add_argument("--fps", type=float, default=15, help="30 is unstable over USB2 / bus power")
-    ap.add_argument("--focus", default="calib",
-                    help="'calib' = lock the lens where it was calibrated (intrinsics stay valid), 'auto', or a lens position 0-255")
+    ap.add_argument("--focus", default="129",
+                    help="lens position 0-255 (default 129: sharp from 0.5 m to 2 m on the desktop unit; calibrated at 135), 'calib', or 'auto'")
     ap.add_argument("--save-dir", default=str(Path.home() / "can_data/real/oak_live"))
     a = ap.parse_args()
     save = Path(a.save_dir); save.mkdir(parents=True, exist_ok=True)
@@ -124,7 +125,9 @@ def main():
             lp = int(lp) if lp else 130
             ctrl.setManualFocus(lp)
             info["focus"] = {"manual_lens_position": lp, "source": a.focus}
-        dev.getInputQueue("control").send(ctrl)
+        ctl_q = dev.getInputQueue("control")
+        ctl_q.send(ctrl)
+        lens = info["focus"]["manual_lens_position"] if isinstance(info["focus"], dict) else 130
         print(json.dumps(info, indent=1))
         (save / "intrinsics.json").write_text(json.dumps(info, indent=1))
 
@@ -135,7 +138,12 @@ def main():
         win = "can detector (q quit, s save, 1/2/3 save at 0.5/1/2 m, a auto-save, m model, k ids)"
         cv2.namedWindow(win, cv2.WINDOW_NORMAL); cv2.resizeWindow(win, W, H)
         while True:
-            frame = q.get().getCvFrame()
+            msg = q.get()
+            frame = msg.getCvFrame()
+            try:
+                lens_now = msg.getLensPosition()
+            except Exception:
+                lens_now = lens
             pipe = get(names[mi])
             cans = pipe(frame, K, R0, t0)
             for c in cans:
@@ -146,7 +154,7 @@ def main():
             vis = frame.copy()
             draw(vis, cans, K, show_ids)
             now = time.time(); fps = 0.9 * fps + 0.1 / max(now - tprev, 1e-3); tprev = now
-            hud = "%s  %.0f fps  %d cans%s" % (names[mi], fps, len(cans), "  AUTO-SAVE" if auto else "")
+            hud = "%s  %.0f fps  %d cans  lens %s%s" % (names[mi], fps, len(cans), lens_now, "  AUTO-SAVE" if auto else "")
             cv2.putText(vis, hud, (10, H - 12), 0, 0.7, (0, 0, 0), 4, cv2.LINE_AA)
             cv2.putText(vis, hud, (10, H - 12), 0, 0.7, (0, 255, 255), 2, cv2.LINE_AA)
             if flash > 0:  # brief on-screen confirmation of a save
@@ -169,6 +177,11 @@ def main():
                 break
             if k == ord("a"):
                 auto = not auto
+            if k in (ord(","), ord(".")):
+                lens = int(np.clip(lens_now + (3 if k == ord(".") else -3), 0, 255))
+                c = dai.CameraControl(); c.setManualFocus(lens); ctl_q.send(c)
+            if k == ord("f"):  # one autofocus sweep, then the lens stays where it landed
+                c = dai.CameraControl(); c.setAutoFocusMode(dai.CameraControl.AutoFocusMode.AUTO); c.setAutoFocusTrigger(); ctl_q.send(c)
             if k == ord("k"):
                 show_ids = not show_ids
             if k == ord("m") and len(names) > 1:

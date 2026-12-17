@@ -83,7 +83,8 @@ Output of the detector blob: (1, 30, 5040), one column per anchor. Rows 0-3 are 
 
 - **Real-world accuracy is unmeasured.** Everything above is in sim with perfect intrinsics. Next step: photos of real cans from the robot camera at taped, measured floor spots.
 - **The camera pose sets the accuracy limit.** A ±0.5° camera tilt error costs more than the detector does. Calibrate the pan-tilt zero and the camera mount, or estimate the floor plane from the cans themselves: PnP gives each can's up-axis, which is the floor normal in camera coordinates. Until then, PnP (or the fused estimate) is the safer choice beyond about 0.5 m.
-- **Intrinsics are datasheet values.** The real color-camera calibration should come from the OAK-D's EEPROM, and the sim and eval should be rerun with it. Lens distortion isn't modeled.
+- **Intrinsics (v1 used datasheet values).** The desktop OAK-D's EEPROM gives fx 987.6 px at 1280x720 (HFOV 65.9°, vs the 69° assumed in v1); v2 renders use it, with ±3% jitter. Lens distortion isn't modeled.
+- **Lock the color camera's focus.** The IMX378 has autofocus; a moving lens blurs some frames and shifts the focal length. Lens position 129 (0-255) is sharp from 0.5 m to 2 m on the desktop unit (calibrated at 135). `detector/live_oak.py` locks it there by default; the robot's OAK-D node needs the same manual-focus control.
 - **Camera height and tilt ranges are estimates** until the base model gives the deck height.
 - **Device speed is unmeasured.** No OAK-D was attached to the desktop, so detector FPS and the two-stage DepthAI pipeline still need testing.
 - **Brand is trained on look-alike textures only.** The Coke vs Diet Coke set on Roboflow (CC BY 4.0) needs an API key. Real-photo crops would also help color under real lighting.
