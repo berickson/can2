@@ -52,11 +52,9 @@ def edge_flag(box, W, H):
 
 
 # Real Roboflow crops (CC BY 4.0): class -> (color, brand); -1 = unknown (no loss for that head).
+# Only nandine after review (chohui is synthetic, new-workspace is noise-augmented; see build_yolo.py).
 RF_ATTR = {
     "nandine-mrpzn__coke-classification-rbzab": {"diet": ("silver", "diet_coke"), "original": ("red", "coke")},
-    "chohui__coke_can": {"coke_can": ("red", "coke")},
-    "new-workspace-ihwlk__coke-cans": {"Coke Can 355ml": ("red", "coke"), "Sprite Can 355ml": ("green", "none"),
-                                       "Fanta Can 355ml": (None, "none")},
 }
 
 

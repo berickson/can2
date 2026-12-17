@@ -136,16 +136,11 @@ def openimages(root):
 
 
 # Roboflow Universe sets (CC BY 4.0, see their ATTRIBUTION.csv): class name -> keep as a can, or
-# None to drop the box (bottles: the image stays, so they become negatives). Collage/mixed-product
-# sets with unlabeled cans (personal-g5mzf, shreya-sarpal) are not used.
-RF_USE = {
-    "nandine-mrpzn__coke-classification-rbzab": {"diet": True, "original": True},
-    "chohui__coke_can": {"coke_can": True},
-    "cyberwarriorstemcamp__soda-can-qr4c4": {"soda-can": True},
-    "yuki-takai__coke-can": {"coke-can": True},
-    "new-workspace-ihwlk__coke-cans": {"Coke Bottle 600ml": None, "Coke Can 355ml": True, "Fanta Bottle 600ml": None,
-                                       "Fanta Can 355ml": True, "Sprite Can 355ml": True},
-}
+# None to drop the box. After review none are used for the detector: chohui is all synthetic renders,
+# new-workspace is heavily noise-augmented and mostly bottles, yuki-takai is edited stock/ad art,
+# cyberwarriorstemcamp has bad boxes (lid-only, duplicates), personal-g5mzf / shreya-sarpal leave cans
+# unlabeled. nandine (real Coke vs Diet Coke labels) is used only by the attribute net.
+RF_USE = {}
 
 
 def roboflow(root):
