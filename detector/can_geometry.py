@@ -66,8 +66,9 @@ def floor_from_rays(K, R_cv, cam_t, kps, conf=None, min_conf=0.3):
     return np.array([c[0], c[1], 0.0])
 
 
-def pose_from_pnp(K, kps, conf=None, min_conf=0.3):
-    """Returns the floor center in the camera frame (x right, y down, z forward), or None."""
+def pnp_pose(K, kps, conf=None, min_conf=0.3):
+    """Full can pose from the rim keypoints: (rvec, tvec, rms reprojection error in px), or None.
+    tvec is the floor center in the camera frame (x right, y down, z forward)."""
     kps = np.asarray(kps, np.float64)
     idx = [i for i in range(8) if conf is None or conf[i] >= min_conf]
     if len(idx) < 5:
@@ -76,7 +77,34 @@ def pose_from_pnp(K, kps, conf=None, min_conf=0.3):
     if not ok:
         return None
     rvec, tvec = cv2.solvePnPRefineLM(MODEL_PTS[idx], kps[idx], K, None, rvec, tvec)
-    return tvec.ravel()
+    proj, _ = cv2.projectPoints(MODEL_PTS[idx], rvec, tvec, K, None)
+    err = float(np.sqrt(np.mean(np.sum((proj.reshape(-1, 2) - kps[idx]) ** 2, axis=1))))
+    return rvec, tvec, err
+
+
+def pose_from_pnp(K, kps, conf=None, min_conf=0.3):
+    """Returns the floor center in the camera frame (x right, y down, z forward), or None."""
+    p = pnp_pose(K, kps, conf, min_conf)
+    return None if p is None else p[1].ravel()
+
+
+# Can outline as (z, radius) rings: bottom ring, top of body, neck, lid rim.
+OUTLINE_RINGS = [(Z_RING, R_BODY), (0.104, R_BODY), (0.116, 0.0285), (CAN_H, R_LID)]
+
+
+def can_outline(K, rvec, tvec, n=48):
+    """Polylines (pixel arrays) of a virtual can at the given pose: the rings above plus the two
+    side silhouette lines as seen from the camera. Draw with cv2.polylines(..., isClosed=False)."""
+    R, _ = cv2.Rodrigues(rvec)
+    cam = -R.T @ np.asarray(tvec, np.float64).ravel()  # camera position in the can frame
+    a = np.linspace(0, 2 * np.pi, n + 1)
+    lines = [np.c_[r * np.cos(a), r * np.sin(a), np.full_like(a, z)] for z, r in OUTLINE_RINGS]
+    d = np.array([cam[0], cam[1]]) / (np.hypot(cam[0], cam[1]) + 1e-9)
+    for sgn in (1, -1):  # silhouette: body edge points perpendicular to the view direction
+        px, py = -sgn * d[1] * R_BODY, sgn * d[0] * R_BODY
+        lines.append(np.array([[px, py, Z_RING], [px, py, 0.104], [px * 0.0285 / R_BODY, py * 0.0285 / R_BODY, 0.116],
+                               [px * R_LID / R_BODY, py * R_LID / R_BODY, CAN_H]]))
+    return [cv2.projectPoints(l, rvec, tvec, K, None)[0].reshape(-1, 2) for l in lines]
 
 
 def lying_center(K, R_cv, cam_t, kps):

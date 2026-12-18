@@ -6,9 +6,11 @@ Reads the RGB intrinsics from the camera's EEPROM (printed and saved to intrinsi
 streams 1280x720, and runs detector + attribute net on each frame.
 
 The camera is handheld, so there is no camera pose: the distance shown for standing cans comes from
-PnP on the 8 rim keypoints (camera to can base centre, assumes a 66 mm can). Lying cans show no distance.
+PnP on the 8 rim keypoints (camera to can base centre, assumes a 66 mm can). Every full can also
+shows a rough range from its box width (fx * 66 mm / pixels), which works even when keypoints do not.
 
 Keys:  q quit | s save frame (raw + annotated) | a toggle auto-save every 2 s | m switch model | k keypoint ids
+       o  toggle the virtual can outline (projected from the PnP pose; green = good fit, orange = > 3 px)
        1 / 2 / 3  save a frame tagged as a measured 0.5 / 1.0 / 2.0 m (camera lens to can center)
        , / .  lens position -/+ 3 (manual focus) | f  autofocus once on the center, then hold (read the lens position off the HUD)
        e  toggle the auto-exposure cap (--max-exposure-ms): short exposures = less motion blur, more noise
@@ -25,7 +27,7 @@ import depthai as dai
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from can_geometry import pose_from_pnp  # noqa: E402
+from can_geometry import can_outline, pnp_pose  # noqa: E402
 from infer import CanPipeline, camera_R  # noqa: E402
 
 RUNS = Path.home() / "can_data/runs"
@@ -52,11 +54,15 @@ def make_pipeline(fps):
     return p
 
 
-def draw(img, cans, K, show_ids):
+def draw(img, cans, K, show_ids, show_outline=True):
     for c in cans:
         x0, y0, x1, y1 = map(int, c["box"])
         partial = c.get("partial", c["touches_edge"])
         cv2.rectangle(img, (x0, y0), (x1, y1), (255, 0, 255) if partial else (255, 255, 0), 2)
+        if show_outline and "outline" in c:
+            # virtual can from the PnP pose: green = keypoints agree with a real can shape (< 3 px), orange = poor fit
+            col = (0, 220, 0) if c["pnp_err"] < 3 else (0, 140, 255)
+            cv2.polylines(img, [np.round(l).astype(np.int32) for l in c["outline"]], False, col, 1, cv2.LINE_AA)
         kp = np.array(c["keypoints"]); kc = np.array(c["kconf"])
         n = 2 if c["pose"] == "lying" else 8
         for i in range(n):
@@ -76,7 +82,9 @@ def draw(img, cans, K, show_ids):
             lines.append("%s %.2f" % (c["brand"], c["brand_conf"]))
         lines.append("kp %.2f med, %d>=0.3" % (float(np.median(kc[:n])), int((kc[:n] >= 0.3).sum())))
         if "pnp_dist" in c:
-            lines.append("%.3f m (pnp)" % c["pnp_dist"])
+            lines.append("%.3f m (pnp, %.1f px)" % (c["pnp_dist"], c["pnp_err"]))
+        if "box_dist" in c:
+            lines.append("%.2f m (box%s)" % (c["box_dist"], "" if c["pose"] == "standing" else ", rough"))
         if partial:
             lines.append("partial")
         for li, t in enumerate(lines):
@@ -140,7 +148,7 @@ def main():
 
         q = dev.getOutputQueue("isp", maxSize=2, blocking=False)
         R0, t0 = camera_R(math.radians(30)), np.array([0, 0, 0.3])  # dummy pose (rays unused here)
-        auto, last_auto, show_ids, fps, tprev = False, 0.0, False, 0.0, time.time()
+        auto, last_auto, show_ids, show_outline, fps, tprev = False, 0.0, False, True, 0.0, time.time()
         flash, last_tag = 0, ""
         win = "can detector (q quit, s save, 1/2/3 save at 0.5/1/2 m, a auto-save, m model, k ids)"
         cv2.namedWindow(win, cv2.WINDOW_NORMAL); cv2.resizeWindow(win, W, H)
@@ -155,11 +163,20 @@ def main():
             cans = pipe(frame, K, R0, t0)
             for c in cans:
                 if c["pose"] == "standing":
-                    tv = pose_from_pnp(K, np.array(c["keypoints"]), np.array(c["kconf"]))
-                    if tv is not None:
-                        c["pnp_dist"] = float(np.linalg.norm(tv))
+                    pp = pnp_pose(K, np.array(c["keypoints"]), np.array(c["kconf"]))
+                    if pp is not None:
+                        c["pnp_dist"] = float(np.linalg.norm(pp[1]))
+                        c["pnp_err"] = pp[2]
+                        c["outline"] = can_outline(K, pp[0], pp[1])
+                # Fallback range from apparent size: a can is 66 mm across whichever way it lies, so the
+                # box width (standing) or narrower side (lying) gives distance = fx * 0.066 / pixels.
+                # Not valid for partial or edge-clipped cans.
+                x0, y0, x1, y1 = c["box"]
+                px = (x1 - x0) if c["pose"] == "standing" else min(x1 - x0, y1 - y0)
+                if px > 4 and not c.get("partial", c["touches_edge"]):
+                    c["box_dist"] = float(K[0, 0] * 0.066 / px)
             vis = frame.copy()
-            draw(vis, cans, K, show_ids)
+            draw(vis, cans, K, show_ids, show_outline)
             now = time.time(); fps = 0.9 * fps + 0.1 / max(now - tprev, 1e-3); tprev = now
             try:
                 exp_ms, iso = msg.getExposureTime().total_seconds() * 1000, msg.getSensitivity()
@@ -202,6 +219,8 @@ def main():
                 c = dai.CameraControl(); c.setAutoFocusMode(dai.CameraControl.AutoFocusMode.AUTO); c.setAutoFocusTrigger(); ctl_q.send(c)
             if k == ord("k"):
                 show_ids = not show_ids
+            if k == ord("o"):
+                show_outline = not show_outline
             if k == ord("m") and len(names) > 1:
                 mi = (mi + 1) % len(names)
     cv2.destroyAllWindows()
