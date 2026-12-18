@@ -9,7 +9,7 @@ The camera is handheld, so there is no camera pose: the distance shown for stand
 PnP on the 8 rim keypoints (camera to can base centre, assumes a 66 mm can). Every full can also
 shows a rough range from its box width (fx * 66 mm / pixels), which works even when keypoints do not.
 
-Keys (also listed on the image; h hides them):  q quit | s save frame (raw + annotated) | a toggle auto-save every 2 s | m switch model | k keypoint ids
+Keys (also listed on the image; h hides them):  q quit | s save frame (raw + annotated) | a toggle auto-save every 2 s | m switch model | k keypoint ids | w gray boxes for weak detections (below --min-conf)
        o  toggle the virtual can outline (projected from the PnP pose; green = good fit, orange = > 3 px)
        1 / 2 / 3  save a frame tagged as a measured 0.5 / 1.0 / 2.0 m (camera lens to can center)
        , / .  lens position -/+ 3 (manual focus) | f  autofocus once on the center, then hold (read the lens position off the HUD)
@@ -38,7 +38,7 @@ W, H = 1280, 720
 
 
 HELP = ["q quit   s save   a auto-save every 2 s   1/2/3 save tagged 0.5/1/2 m",
-        "m switch model   k keypoint ids   o can outline   h hide this help",
+        "m switch model   k keypoint ids   o can outline   w weak (gray) boxes   h hide this help",
         ", / . focus -/+   f autofocus once   e exposure cap"]
 
 
@@ -120,7 +120,9 @@ def draw(img, cans, K, show_ids, show_outline=True):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="m1280")
-    ap.add_argument("--conf", type=float, default=0.3)
+    ap.add_argument("--conf", type=float, default=0.3, help="detector threshold (weak detections are still drawn, in gray)")
+    ap.add_argument("--min-conf", type=float, default=0.6,
+                    help="a detection counts as a can at or above this; 2026-12-18 desk test: false positives <= 0.54, real floor cans >= 0.66")
     ap.add_argument("--fps", type=float, default=15, help="30 is unstable over USB2 / bus power")
     ap.add_argument("--max-exposure-ms", type=float, default=0.0,
                     help="cap auto-exposure, e.g. 10 (less motion blur on a moving robot, but at night the gain maxes out: dark and grainy); 0 = no cap")
@@ -173,7 +175,7 @@ def main():
         q = dev.getOutputQueue("isp", maxSize=2, blocking=False)
         R0, t0 = camera_R(math.radians(30)), np.array([0, 0, 0.3])  # dummy pose (rays unused here)
         auto, last_auto, show_ids, show_outline, fps, tprev = False, 0.0, False, True, 0.0, time.time()
-        show_help = True
+        show_help, show_weak = True, True
         flash, last_tag = 0, ""
         win = "can detector (q quit, s save, 1/2/3 save at 0.5/1/2 m, a auto-save, m model, k ids)"
         cv2.namedWindow(win, cv2.WINDOW_NORMAL); cv2.resizeWindow(win, W, H)
@@ -200,15 +202,24 @@ def main():
                 px = (x1 - x0) if c["pose"] == "standing" else min(x1 - x0, y1 - y0)
                 if px > 4 and not c.get("partial", c["touches_edge"]):
                     c["box_dist"] = float(K[0, 0] * 0.066 / px)
+            for c in cans:
+                c["weak"] = c["conf"] < a.min_conf
+            strong = [c for c in cans if not c["weak"]]
             vis = frame.copy()
-            draw(vis, cans, K, show_ids, show_outline)
+            if show_weak:
+                for c in cans:
+                    if c["weak"]:
+                        x0, y0, x1, y1 = map(int, c["box"])
+                        cv2.rectangle(vis, (x0, y0), (x1, y1), (150, 150, 150), 1)
+                        text(vis, "weak %.2f" % c["conf"], (max(x0, 0), max(y0 - 6, 14)), 0.5, (190, 190, 190))
+            draw(vis, strong, K, show_ids, show_outline)
             now = time.time(); fps = 0.9 * fps + 0.1 / max(now - tprev, 1e-3); tprev = now
             try:
                 exp_ms, iso = msg.getExposureTime().total_seconds() * 1000, msg.getSensitivity()
             except Exception:
                 exp_ms, iso = float("nan"), 0
-            hud = "%s  %.0f fps  %d cans  lens %s  exp %.1f ms%s iso %d%s" % (
-                names[mi], fps, len(cans), lens_now, exp_ms, " (cap %g)" % a.max_exposure_ms if cap_on else " (no cap)", iso,
+            hud = "%s  %.0f fps  %d cans%s  lens %s  exp %.1f ms%s iso %d%s" % (
+                names[mi], fps, len(strong), " (+%d weak)" % (len(cans) - len(strong)) if len(cans) > len(strong) else "", lens_now, exp_ms, " (cap %g)" % a.max_exposure_ms if cap_on else " (no cap)", iso,
                 "  AUTO-SAVE" if auto else "")
             text(vis, hud, (10, H - 12), 0.7, (0, 255, 255), 2)
             if show_help:
@@ -228,7 +239,7 @@ def main():
                 (save / f"{stem}.json").write_text(json.dumps({"model": names[mi], "cans": cans}, default=to_json))
                 last_auto = now
                 last_tag = {"_d050": "0.5 m", "_d100": "1.0 m", "_d200": "2.0 m"}.get(tag, "")
-                print("saved", stem, len(cans), "cans")
+                print("saved", stem, len(strong), "cans", len(cans) - len(strong), "weak")
                 flash = 6
             if k == ord("q") or cv2.getWindowProperty(win, cv2.WND_PROP_VISIBLE) < 1:
                 break
@@ -246,6 +257,8 @@ def main():
                 c = dai.CameraControl(); c.setAutoFocusMode(dai.CameraControl.AutoFocusMode.AUTO); c.setAutoFocusTrigger(); ctl_q.send(c)
             if k == ord("k"):
                 show_ids = not show_ids
+            if k == ord("w"):
+                show_weak = not show_weak
             if k == ord("h"):
                 show_help = not show_help
             if k == ord("o"):

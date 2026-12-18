@@ -15,7 +15,12 @@ from pathlib import Path
 import torch
 from ultralytics import YOLO
 from ultralytics.utils import loss as uloss
+from ultralytics.data import augment as uaug
 from ultralytics.utils.ops import xyxy2xywh
+
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from blur import random_sweep_blur  # noqa: E402
 
 
 def calculate_keypoints_loss(self, masks, target_gt_idx, keypoints, stride_tensor, target_bboxes, pred_kpts):
@@ -40,6 +45,21 @@ def calculate_keypoints_loss(self, masks, target_gt_idx, keypoints, stride_tenso
 
 uloss.v8PoseLoss.calculate_keypoints_loss = calculate_keypoints_loss
 
+# Motion blur from pan-tilt sweeps. RandomHSV runs only in the training pipeline (after mosaic and the
+# affine resize, so blur lengths are in final training pixels), so hooking it leaves validation clean.
+BLUR_P = 0.0
+_hsv_call = uaug.RandomHSV.__call__
+
+
+def _hsv_then_blur(self, labels):
+    labels = _hsv_call(self, labels)
+    if BLUR_P > 0:
+        labels["img"] = random_sweep_blur(labels["img"], p=BLUR_P)
+    return labels
+
+
+uaug.RandomHSV.__call__ = _hsv_then_blur
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -52,11 +72,15 @@ def main():
     ap.add_argument("--project", default=str(Path.home() / "can_data/runs"))
     ap.add_argument("--close-mosaic", type=int, default=8)
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--blur-p", type=float, default=0.0, help="fraction of training images given sweep motion blur (see blur.py)")
+    ap.add_argument("--lr0", type=float, default=0.01)
     a = ap.parse_args()
+    global BLUR_P
+    BLUR_P = a.blur_p
     assert uloss.v8PoseLoss.calculate_keypoints_loss is calculate_keypoints_loss
     YOLO(a.model).train(data=str(Path(a.data).expanduser()), epochs=a.epochs, imgsz=a.imgsz, batch=a.batch,
                         patience=12, project=a.project, name=a.name, exist_ok=True, workers=a.workers,
-                        cos_lr=True, close_mosaic=a.close_mosaic, hsv_h=0.02, hsv_s=0.6, hsv_v=0.5, degrees=3.0)
+                        cos_lr=True, lr0=a.lr0, close_mosaic=a.close_mosaic, hsv_h=0.02, hsv_s=0.6, hsv_v=0.5, degrees=3.0)
 
 
 if __name__ == "__main__":

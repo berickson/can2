@@ -17,9 +17,11 @@ import json
 import sys
 from pathlib import Path
 
+import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from blur import motion_blur  # noqa: E402
 from can_geometry import floor_from_rays, lying_center, pose_from_pnp  # noqa: E402
 
 ap = argparse.ArgumentParser()
@@ -30,6 +32,8 @@ ap.add_argument("--imgsz", type=int, default=1280)
 ap.add_argument("--conf", type=float, default=0.25)
 ap.add_argument("--limit", type=int, default=0)
 ap.add_argument("--device", default=None)
+ap.add_argument("--blur-px", type=float, default=0.0, help="apply linear motion blur of this length to every image")
+ap.add_argument("--blur-deg", type=float, default=0.0, help="blur direction, 0 = horizontal (pan)")
 args = ap.parse_args()
 
 from ultralytics import YOLO  # noqa: E402
@@ -76,7 +80,10 @@ rows = []  # one row per GT can
 n_fp = np.zeros(len(BINS) - 1)
 for i0 in range(0, len(files), 16):
     batch = [json.loads(f.read_text()) for f in files[i0 : i0 + 16]]
-    preds = model.predict([str(data / b["image"]) for b in batch], imgsz=args.imgsz, conf=args.conf, verbose=False, device=args.device)
+    imgs = [str(data / b["image"]) for b in batch]
+    if args.blur_px > 0:
+        imgs = [motion_blur(cv2.imread(im), args.blur_px, args.blur_deg) for im in imgs]
+    preds = model.predict(imgs, imgsz=args.imgsz, conf=args.conf, verbose=False, device=args.device)
     for rec, pr in zip(batch, preds):
         K = np.array(rec["K"])
         R = np.array(rec["cam_R_world_cv"])
