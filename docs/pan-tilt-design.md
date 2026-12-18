@@ -7,7 +7,7 @@ A head that carries the original OAK-D on two STS3215 servos, driven by a second
 | File | What it is |
 | --- | --- |
 | `red_crash_pan_tilt.sc` | SolidCraft design: parts, servo and camera models, pan and tilt joints, fit parameters |
-| `red_crash_pan_tilt_print.3mf` | The 7 printed parts, each laid on its print face |
+| `red_crash_pan_tilt_print.3mf` | The 6 printed parts, each laid on its print face |
 | `red_crash_pan_tilt_assembly.step` | Assembly for other CAD tools (no camera mesh) |
 
 ![Pan-tilt, back view](images/pan-tilt-iso.png)
@@ -50,23 +50,30 @@ Checked Dec 15 against vendor documents (sources at the end) and the SO-ARM100 S
 
 ## Decisions
 
-- **Layout.** The pan servo stands upright in the base with its horn up. The pan head carries the tilt servo standing on end with its shaft across the robot (Y). A yoke bolts to **both** tilt horns, the driven one and the idler, with 6 mm arms that have round bosses at the horns (R12.5 on the driven arm, R11 on the idler arm) and blend into the camera sleeve with R3 fillets. The sleeve wraps the camera's bulge: the back plate with the ¼-20 screw, both sides, a front band over the lower half of the bulge, and a floor with a cutout for the USB-C plug. The camera drops into the sleeve from above and rests on the floor. The camera looks along +X at pan 0.
+- **Layout.** The pan servo stands upright in the base with its horn up. The pan head carries the tilt servo standing on end with its shaft across the robot (Y). A yoke bolts to **both** tilt horns, the driven one and the idler, with 6 mm arms that have round bosses at the horns (R12.5 on the driven arm, R10.2 on the idler arm) and blend into the camera sleeve with R3 fillets. The sleeve wraps the camera's bulge: the back plate with the ¼-20 screw, both sides, a front band over the lower half of the bulge, and a floor with a cutout for the USB-C plug. The camera drops into the sleeve from above and rests on the floor. The camera looks along +X at pan 0.
 - **Style, after the SO-101 parts.** Servos sit in form-fitting holders closed by a separate strap, walls are thick (the tilt holder's side walls are 6 mm), outside corners are rounded (R4 to R8), joins between walls are filleted (R2 to R3) and outside edges have R0.3 to R1 fillets. Chamfers are used only on edges that lie on the print bed and where a pocket copies a chamfer on the servo case.
-- **Pan load path.** The head's weight and tipping torque go through a 6806ZZ bearing (30 × 42 × 7 mm, Amazon 10-pack) into a cap screwed to the base with 4 × M3. The bearing's inner race is clamped between the hub's shoulder and a race clamp, so it takes moment in both directions. The pan servo only turns the hub through its horn.
-  - The bearing sets the hub's height, so the hub must not also rest on the horn. The model leaves a 0.3 mm gap between them; measure it after assembly and fill it with shims (step 5), so tightening the horn screws doesn't pull the servo's output up.
-  - The race clamp's 3 × M2 screws sit on a 12.4 mm radius, leaving 1.75 mm of hub between each pilot hole and the bearing seat.
-- **Pockets.** Pockets are tight like the SO-101 parts. The SO-101 base holder measures 46.4 × 29.6 mm around the 45.4 × 28.8 mm case, so the pockets here are 0.5 mm per end (`fitL`) and 0.4 mm per side (`fitW`). Pockets follow the case, including the bumps on its two faces. Inside corners stay sharp only where they sit against the case's own sharp edges. Each pocket has a 3 mm chamfer where the case is chamfered and a 2.4 mm fillet where the case has its 2 mm radius.
+- **Rules from the first print (v2, Dec 17).** Every joint between parts is keyed, so it goes together one way and the screw holes line up. The only hardware is what comes with the servos (the horns, their M3 screws and the M2 self-tapping screws), plus the bearing and the camera's ¼-20 screw. Servos are a friction fit in their pockets. Parts that bolt to a tilt horn have a chamfered lip that the horn seats in. The hub has no horn recess, since the bearing already centres it (see Hub).
+- **Pan load path.** The head's tipping torque goes through a 6806ZZ bearing (30 × 42 × 7 mm, Amazon 10-pack) into a cap screwed to the base. The hub is screwed straight to the pan horn and is a friction fit in the bearing's inner race, so the bearing takes the moment and the servo turns the head.
+  - **Hub.** The hub goes up through the bearing from below. Its flat 3.5 mm floor sits on the horn top and is held by 4 × M3×6 horn screws. The bearing centres the hub, and the horn screws' Ø3.4 holes line it up with the horn. The second print's 0.6 mm horn recess printed as a 20 mm bridge and sagged, so the bottom is flat now (Z 53.1). You drive them from above through the hub's open top before the head goes on. The spigot through the bearing is `hubD` (30.0 mm, a friction fit). A shoulder under the inner race backs it up, and the pan-stop lug is part of the hub. The race clamp and its screws are gone.
+  - **Outer race.** The bearing is a friction fit in the cap (`bearingBore` 42.2, the fit that worked on the first print) and sits on the cap's lower lip. The race retainer is gone. The pan head turns with the inner race, so it can't hold the outer race down without rubbing on it. The head's underside sits 1 mm over both races, but it rises with the hub, so it does **not** stop the bearing walking up: only the bore friction holds the outer race. For that reason the bearing goes onto the hub first and the pair is pressed into the cap by the outer race (step 3). Pushing the hub up into a bearing that's already in the cap pushes the bearing up out of its bore.
+  - **Head to hub.** A key ring on the hub top (r 10.5–13.2, 1.3 mm tall, notch at 180°, toward −X) drops into a matching groove in the head's underside, which has a bridge at the notch. The head goes on one way only. 4 × M2×6 self-tapping screws go down through Ø4.4 counterbores in the tilt pocket floor into the hub top at r 11.85, at 60°, 120°, 240° and 300°. At those angles the counterbores stay clear of the tilt pocket's walls and corner fillets, so the heads and a driver go straight down; at 0° and 180° (v2's first layout) the ±X walls covered half of each counterbore. The ring is cut through at each screw, so the self-tappers can't split its 0.55 mm walls.
+  - **No shims.** The hub's height comes from the horn. The bearing finds its own height on the friction-fit hub as the cap screws pull the cap down.
+- **Pockets.** Pockets are a friction fit: 0.1 mm per side (`fitL`, `fitW` for the pan pocket; the tilt pocket's outline is drawn at the same 0.1 mm), the clearance that gave a good fit for the bearing in the cap. The first print's 0.4–0.5 mm let both servos wobble about 1 mm. Pockets follow the case, including the bumps on its two faces. Inside corners stay sharp only where they sit against the case's own sharp edges. Each pocket has a 3 mm chamfer where the case is chamfered and a 2.4 mm fillet where the case has its 2 mm radius.
 - **Servo retention.**
-  - **Pan servo:** drops in from the top and is held by 4 × M2 countersunk screws from under the base plate into its bottom pilot holes. The screw seats are 90° cones, so they print without bridges. The bearing cap closes the top.
+  - **Pan servo:** a friction fit, dropped in from the top. The bearing cap closes the top and traps it (0.6 mm of float at most), so it needs no screws. The four columns under it are solid; v1's screw seats, which left them as 0.5 mm tubes, are gone. To get it out, push it up with a finger through the Ø16 hole in the base plate.
+  - **Base to cap:** each of the four screw pilots in the base stands up through a 1 mm tall Ø5 spigot with a 0.4 mm chamfer. The spigots drop into Ø5.2 sockets, 1.1 mm deep with a 0.4 mm lead-in, under the cap's screw holes, so every screw hole is lined up by its own spigot. The four positions, at (26, ±13.5) and (−33, ±16.8), aren't symmetric under a half turn, so the cap only sits one way. (The second print's two tapered pins didn't line the holes up well enough.) 4 × M3×6 horn-kit screws go through 0.8 mm counterbores (Ø6.4 front, Ø6.2 at the back so they stay inside the flange) into the Ø2.5 pilots, leaving a 1.2 mm floor over each socket and 4.7 mm of thread in the base. A 6 × 1 mm index mark on the cap top at −X (r 22–28) shows where the hub's key notch must point (step 4).
   - **Tilt servo, two pieces like the SO-101 holders:**
-    - **Holder (pan head):** a tube with 6 mm side walls wraps all four sides of the lower 16 mm of the case. The servo drops in from above and stands on the pocket floor, which is its height datum. 4 × M2 pan-head screws go through the tube into the case's lower holes, two from each face, in counterbores. The −Y wall is 5 mm thick, so at least 2 mm of plastic stays under every screw head.
+    - **Holder (pan head):** a tube with 6 mm side walls wraps all four sides of the lower 16 mm of the case, as a friction fit. The servo drops in from above and stands on the pocket floor, which is its height datum. The 4 side holes take the kit's M2 self-tapping screws into the case's lower holes, two from each face, in counterbores. They're optional with the friction fit. The −Y counterbores are 4.5 mm deep, so those screws reach about 2.8 mm into the case and leave 1.3 mm of plastic under the head; the +Y side leaves 1.4 mm.
     - **Strap (TiltStrap):** a separate piece that slides down over the top half of the servo and caps its end. It is a real clamp:
-      - Its legs sit on top of the tube's side walls, and flanges on their outer faces lap 12 mm down the outside of the tube. 4 × M2×8 pan-head screws go through the flanges into the tube walls from the sides, so the tube walls stay solid.
-      - Three 0.2 mm crush ribs under the cap press the servo onto the pocket floor; the screw holes only line up once the ribs are pressed in. Four 0.15 mm ribs on the inside of the legs centre the case's upper end.
+      - Its legs sit on top of the tube's side walls, and flanges on their outer faces lap 12 mm down the outside of the tube, with 0.15 mm clearance to it. 4 × M2×6 self-tapping kit screws go through the flanges into the tube walls from the sides, so the tube walls stay solid. The flange holes are vertical slots (2.2 × 3.0 mm), so you press the strap down by hand and then tighten; the screws, not the ribs, give the clamping.
+      - Three 0.05 mm crush ribs under the cap take up the last of the slack against the servo top. (They were 0.2 mm, which would have needed about 3 kN to crush.) Four 0.15 mm ribs on the inside of the legs centre the case's upper end.
       - Its top is rounded about the tilt axis (R19), which keeps it clear of the camera's USB plug at every tilt angle.
+      - **Key:** a 1.5 mm tab under the +X leg (x 14.0–17.1), offset to +Y (y 4–10), drops into a notch in the top of the holder wall (x 13.8–17.3, which leaves 1.5 mm of wall outside it). Turned the other way round, the strap won't seat.
     - Fit the strap before the yoke: the camera sleeve covers it from above.
 - **Base.** The base is a placeholder plate, but it's 68.5 × 50 mm, not 50 × 50. The cap needs two screw columns in front of the pan axis, which sits only 12.5 mm from the front of the servo. Swap it for the real mount once the head's spot on red-crash is chosen.
-- **Height.** From the top of the base plate: pan horn 53.1 mm, hub bottom 53.4 mm, bearing 59–66 mm, head plate 67 mm, tilt axis 107.2 mm, camera top 189.7 mm (193.7 mm from the plate bottom).
+- **Yoke on the horns.** Each arm has a lip over the top of its horn. The driven lip runs 170° (5° to 175° from the nose) and is 1.0 mm tall, so it stays 0.7 mm off the servo case's +Y face down to the nose-down stop (it was 1.5 mm, which left 0.2 mm). The idler lip is 0.8 mm tall, since the strap face is 0.4 mm away, and runs only from 45° to 175°, so its front end stays clear of the bus plugs at the nose-down stop. Both lips have a 0.4 mm lead-in chamfer. Lowered onto the horns, the yoke lands on both lips, which set its height and fore-aft position, and the screw holes line up. Both arms have 2.5 mm deep counterbores (Ø6 on the driven side, Ø5.8 on the idler side so they stay inside the boss rim), so the kit's M3×6 screws leave 3.5 mm of PLA under the head and reach the full 2.5 mm into the driven horn, ending flush with its back (2.1 mm idler disc; the tip ends 0.4 mm past it, clear of the case).
+- **Yoke back.** The back plate has a large window for airflow to the camera's heat sink. A 14 mm bar across the middle carries the ¼-20 screw, which splits it into a 38 × 12.4 mm opening and a 38 × 16.1 mm opening. The windows also let tree supports reach the bed under the front band.
+- **Height.** From the top of the base plate: pan horn 53.1 mm, hub bottom 53.1 mm (flat on the horn), bearing 59–66 mm, head plate 67 mm, tilt axis 107.2 mm, camera top 189.7 mm (193.7 mm from the plate bottom).
 
 ### For the URDF
 
@@ -84,7 +91,7 @@ Both joints have **hard stops**, so a wrong command or a runaway servo can't dri
 | --- | --- | --- | --- |
 | Tilt, nose down | −92.3° | the yoke's driven-side arm lands its front edge flat on the stop block on the pan head | −85° |
 | Tilt, nose up | +46.8° | the same arm lands its 45° back edge flat on the block's back half | +40° |
-| Pan | ±160° | a lug under the race clamp hits a tooth inside the bearing cap | ±155° (2048 ± 1764 counts) |
+| Pan | ±160° | a lug on the hub, under the bearing, hits a tooth inside the bearing cap | ±155° (2048 ± 1764 counts) |
 
 - **Tilt.** The stop is a block on the pan head's driven-horn (+Y) side, away from the USB and bus cables on the idler side.
   - It is 6.3 mm thick and runs the full 37.6 mm width of the pan head, so it is part of the wall rather than a post. It rises 7.6 mm above the holder at the back and 15.6 mm at the front corner.
@@ -92,10 +99,10 @@ Both joints have **hard stops**, so a wrong command or a runaway servo can't dri
   - A 13.1 mm radius clears the arm's R12.5 boss between the two faces.
   - Nothing else touches between the stops: the sweeps are clear from −92° to +46.5° against the servo, plugs and the strap.
 - **Pan.** The lug and tooth sit inside the bearing cap's cavity, under the bearing, so the cable loop can't catch on them.
-  - Each spans 20°, which gives ±160°. They meet on flat radial faces that overlap 4 mm radially and 4–6 mm in height (about 20 mm²).
-  - The tooth reaches in to a 15 mm radius below the race clamp's ring, and the lug hangs 6 mm below the clamp.
+  - Each spans 20°, which gives ±160°. They meet on flat radial faces; the contact patch is about 16 mm², which is fine in compression.
+  - The tooth's inner step reaches in to a 15 mm radius (Z 52–54.4). The hub's stem is r 13.5 there, and the 45° cone up to the race shoulder starts above it, so they clear by at least 1.5 mm. The tooth's outer part (r 16.9 and out) stands to Z 58.5 beside the shoulder. The lug (r 11.6–19, Z 52.5–58.5) is part of the hub, with its bottom flush with the hub's bottom.
   - With the RGB camera's 69° field of view, ±155° still sees straight behind the robot from either side.
-  - The race clamp's screw holes are spaced 0°, 110° and 240°, so it fits only one way and the stops stay symmetric.
+  - The lug is part of the hub, so it can't be fitted the wrong way round. The stops are symmetric about pan 0 as long as the horn goes on with the servo centred (step 2) and the hub's notch points at the cap's index mark (step 4).
 - **Servo settings.** Set a torque limit of about 50 % and the overload protection on both servos, with moderate acceleration, before the first powered move. A stall against a stop then never sees full torque or full-speed impact.
 
 ### Pan without a slip ring
@@ -105,86 +112,82 @@ Both joints have **hard stops**, so a wrong command or a runaway servo can't dri
 ## Cables
 
 - **Camera.** Use a 90° USB-C plug whose cable leaves sideways along the port's long side, toward −Y (the idler side). The port sits under the bulge, 6 mm toward +Y, so the plug's cable runs under the bulge and out past the idler-side arm. Check which way the plug turns before ordering. A straight plug hits the tilt servo when the camera tilts down.
-- **Tilt loop.** Zip-tie the USB cable to the slots on the idler-side yoke arm, 10–12 mm from the tilt axis. From there to the pan-head tab, leave about 40 mm of slack. The tilt servo's bus cable leaves its bottom-face connector on the same side, turns down along the holder's face and joins the bundle at the tab. The idler-side arm's round boss passes about 0.8 mm over the plug envelope, so use plugs no taller than the stock 5264 housing.
-- **Pan loop.** The tab ties the bundle 44 mm out from the pan axis. The largest radius on the base and cap is 40.9 mm, so the bundle hangs clear of them at every pan angle. Nothing can get under the hub, because the head plate turns 1 mm above the bearing ring. The tab passes 12 mm above the cap, too high to pinch the cable. Leave **110–120 mm of free cable** between the tab and the tie slots on the base plate. The worst case, at the ±160° stops, needs about 100 mm of wrap, and at pan 0 the extra hangs as a loop on the −Y side.
+- **Tilt loop.** Zip-tie the USB cable to the two slots on the idler-side yoke arm. They sit above the horn, about 17.5–22 mm from the tilt axis (7.5 mm apart, 15.8 mm above it), so neither the horn disc nor the lip is in the way. A 1.4 mm deep channel joins them on the arm's inner face, so the tie lies flush there. Put the tie's head on the outside of the arm. The old slots beside the horn are filled. From there to the pan-head tab, leave about 40 mm of slack. The tilt servo's bus cable leaves its bottom-face connector on the same side, turns down along the holder's face and joins the bundle at the tab. The idler-side arm's round boss passes 1.36 mm over the plug envelope at the nose-up stop, so use plugs no taller than the stock 5264 housing.
+- **Pan loop.** The tab ties the bundle 44 mm out from the pan axis. The largest radius on the base and cap is 40.9 mm, so the bundle hangs clear of them at every pan angle. The head plate covers the bearing 1 mm above it, so the bundle can't get under it. The tab passes 12 mm above the cap, too high to pinch the cable. Leave **110–120 mm of free cable** between the tab and the tie slots on the base plate. The worst case, at the ±160° stops, needs about 100 mm of wrap, and at pan 0 the extra hangs as a loop on the −Y side.
 - **Bus cable.** The pan servo's second port exits the −Y window toward the driver. The cable from the pan servo to the tilt servo runs through both loops and needs **30–40 cm**, so the 20 cm cable in the box is too short.
 
 ## Printing
 
-There are no supports and no overhangs past 45°, with one bridge (the yoke's front band). Edges are filleted, except edges that lie on the bed, which are chamfered. The 3MF already lays each part on its print face.
+There are no supports and no overhangs past 45°, with two bridges (the yoke's front band and the pan head's 3 mm key groove). Edges are filleted, except edges that lie on the bed, which are chamfered. The 3MF already lays each part on its print face.
 
 | Part | Print face | Notes |
 | --- | --- | --- |
-| Base | plate bottom | windows have 45° pointed tops, screw seats are 45° cones |
-| BearingCap | flat bottom | bearing bore 42.2 mm (`bearingBore`); the pan stop tooth stands up from the bed inside the cavity, with its inner step 4.5 mm tall |
-| PanHead | plate bottom | servo and strap screw holes are Ø2.2 / Ø1.6 horizontal holes; the tilt stop block's top faces all face up |
-| TiltStrap | its −Y side | the whole profile, flanges included, is in the bed plane, so nothing overhangs; the inner ribs overhang 0.55 mm |
-| PanHub | collar face | steps get smaller going up, so nothing overhangs |
-| RaceClamp | top face (the one that touches the bearing) | the pan stop lug then points up, 6 mm tall |
-| Yoke | back face | arms' lower back edges are at 45°; horn holes (Ø3.3, Ø7, and Ø6 counterbores on the driven side) are small horizontal holes; the front band is a 51 mm bridge between the sleeve sides, anchored on three sides |
+| Base | plate bottom | windows (now Z 2–14 plus a 45° peak to 19) have 45° pointed tops; the four cap spigots stand 1 mm up around the screw pilots; the finger push hole goes through the plate |
+| BearingCap | flat bottom | bearing bore 42.2 mm (`bearingBore`); the pan stop tooth stands up from the bed inside the cavity, with its inner step 2.4 mm tall; the four spigot sockets (Ø5.2, 1.1 mm deep, 0.4 mm chamfer) open into the bed face |
+| PanHead | plate bottom | servo and strap screw holes are Ø2.2 / Ø1.6 horizontal holes; the tilt stop block's top faces all face up; the hub key groove in the plate bottom (r 10.3–13.4, 1.6 mm deep) prints as a 3.1 mm annular bridge; the M2 counterbores open into the tilt pocket floor; the strap key notch is in the top of the +X wall |
+| TiltStrap | its −Y side | the whole profile, flanges included, is in the bed plane, so nothing overhangs; the inner ribs overhang 0.55 mm; the flange slots run in the bed plane |
+| PanHub | bottom (horn side) | flat bottom; the stop lug stands on the bed; a 45° cone carries the race shoulder; the key ring is on top |
+| Yoke | back face | arms' lower back edges are at 45°; horn holes (Ø3.3, Ø7, and 2.5 mm deep Ø6 / Ø5.8 counterbores) are small horizontal holes; the horn lips stand 0.8–1.0 mm off the arms' inner faces; two ribs on each sleeve side (Z 147 and 153, 0.2 mm off the camera) limit its roll; the front band is anchored on three sides with one free edge, so paint tree supports under it (supports on, **not** build-plate-only, manual type): they reach the bed through the back windows |
 
-An automatic edge pass rounded every remaining sharp edge: joins R2, R1 or R0.5, outside edges R0.8, R0.5 or R0.3, and edges on the bed 0.5 or 0.3 mm chamfers, taking the largest size that fits. It left alone:
+Besides the designed fillets, an automatic edge pass rounded the remaining joins (R2, R1 or R0.5), the outside edges where R0.8 fits, and chamfered edges on the bed (0.5 or 0.3 mm). Smaller outside rounds were taken out, so short outside edges where R0.8 doesn't fit are left sharp. The edge pass left alone:
 - surfaces that set a fit: servo pockets, bearing and hub bores, screw counterbores, the crush ribs;
-- the stop tooth and lug, so fillets can't move the stops or reach the race clamp;
+- the stop tooth and lug, so fillets can't move the stops;
 - the strap's inside corners that sit over the holder's top edge.
 
-A few small edges stay sharp because no fillet fits: the tie-slot rims, some bed edges on the strap and yoke, and the counterbore rims on the yoke.
+Also sharp: the tie-slot rims, some bed edges on the strap and yoke, and the counterbore rims on the yoke.
 
 Thinnest places, all by design:
-- **RaceClamp:** about 0.3 mm between each screw hole and the bore. If the slicer drops it, the hole opens into the bore; the screw still clears the hub spigot by 0.4 mm.
-- **Yoke:** 0.5 mm between the driven-side counterbores and the Ø7 centre hole, only over the counterbores' 3 mm depth.
-- **PanHub:** 1.75 mm between each clamp pilot and the bearing seat.
-- **PanHead:** 2.5 mm of plate under the pan-horn screw heads, and 2 mm of wall under every tilt-servo screw head.
+- **PanHub:** 0.25 mm between the screw access holes and the centre bore, which merge into one cloverleaf opening (intended, so a screwdriver reaches every horn screw).
+- **Yoke:** 0.5 mm between the driven-side counterbores and the Ø7 centre hole, over the counterbores' 2.5 mm depth.
+- **PanHub:** 2.35 mm between each head-screw pilot and the bearing seat.
+- **PanHead:** 1.9 mm of plate under the M2 head-screw heads, and 2 mm of wall under every tilt-servo screw head.
 - **Base:** about 0.7 mm at the front pads, where the screw hole meets the chamfer that keeps 1.3 mm off the idler horn.
 
-Fit tuning in the `.sc` file: `fitL`, `fitW`, `bearingBore` and `lipGap` (camera sleeve clearance). The design rebuilds without errors or interference at fitL 0.7, fitW 0.6, bearingBore 42.4 and lipGap 0.8.
+Fit tuning in the `.sc` file: `fitL` and `fitW` (pan pocket, now 0.1), `bearingBore`, `hubD` (hub in the bearing, 30.0) and `lipGap` (camera sleeve clearance). The tilt pocket's outline (`TiltPocketSk`) is drawn at 0.1 mm per side and isn't tied to `fitW`. The design rebuilds without errors at fitL/fitW 0.6, bearingBore 42.4, lipGap 0.8 and hubD 29.7.
 
 ## Hardware
 
 | Qty | Part | Where |
 | --- | --- | --- |
-| 1 | 6806ZZ bearing, 30 × 42 × 7 | cap |
-| 4 | M2 countersunk, 6–8 mm | base to pan servo, from below |
-| 2 | M2×8 pan head | tilt holder to tilt servo, +Y face |
-| 2 | M2×10 pan head | tilt holder to tilt servo, −Y face (thicker wall) |
-| 4 | M2×8 pan head | strap flanges to the tilt holder walls, from the sides |
-| 3 | M2×6 pan head | race clamp to hub |
-| 4 | M3×20 low-head socket (DIN 7984, 2 mm head) | head plate and hub to pan horn; the heads sit 0.5 mm below the tilt pocket floor |
-| — | 0.1 and 0.2 mm shim washers (M3 or Ø7 ID) | between hub and pan horn, to fill the measured gap |
-| 4 | M3×12 self-tapping (or machine screws into Ø2.5 holes) | cap to base |
-| 4 | M3×6 socket head | yoke to the driven tilt horn, in 3 mm counterbores (full 2.5 mm horn thread) |
-| 4 | M3×8 button head | yoke to the idler horn (2 mm into the horn) |
-| 1 | ¼-20 × ½" button head | camera |
+| 1 | 6806ZZ bearing, 30 × 42 × 7 | cap (not from the servo kit) |
+| 4 | M3×6 (servo kit horn screws) | hub to pan horn, from above through the hub's open top |
+| 4 | M2×6 self-tapping (servo kit) | pan head to hub, in counterbores in the tilt pocket floor |
+| 4 | M3×6 (servo kit) | cap to base, into the Ø2.5 pilots |
+| 4 | M2×6 self-tapping (servo kit), optional | tilt holder to tilt servo case, two per face |
+| 4 | M2×6 self-tapping (servo kit) | strap flanges to the tilt holder walls, from the sides |
+| 8 | M3×6 (servo kit horn screws) | yoke to both tilt horns, in 2.5 mm counterbores |
+| 1 | ¼-20 × ½" button head, with a nylon washer | camera (check the camera's thread depth; use ⅜" if it is shallower than 7.7 mm) |
 | 1 | 90° USB-C (USB 3) cable with side exit | camera |
 | 1 | 30–40 cm 5264 3-pin servo cable | pan servo to tilt servo |
 | — | 2.5 mm zip ties | yoke, pan head tab, base |
 
 ## Assembly
 
-1. Drop the pan servo into the base and fit the 4 countersunk M2 screws from underneath.
-2. Centre the pan servo (2048) and fit its horn so that the camera faces +X.
-3. Press the bearing into the cap. Push the hub down through the bearing from above, then fit the race clamp from below with 3 × M2. The clamp fits only one way; check that its stop lug sits toward the camera's left-front (60° from +X) when the hub is turned to pan 0.
-4. Set the cap on the base walls and start the 4 cap screws loosely. Tighten them, so the cap centres on the servo axis.
-5. Measure the gap between the hub's bottom and the horn with a feeler gauge (0.3 mm nominal). Put shims of that thickness on the horn around the screw holes.
-6. Lay the pan head on the hub and drive the 4 × M3×20 low-head screws through the head and hub into the horn. Use threadlocker only if the horn is metal.
-7. Drop the tilt servo into the pan head's holder, horn toward +Y, and fit the M2×8 (+Y face) and M2×10 (−Y face) screws.
-8. Slide the strap down over the servo until its legs sit on the holder's walls. Press it down to crush the cap ribs until the flange holes line up, then fit 4 × M2×8 from the sides.
-9. Centre the tilt servo and slide the yoke down over both horns. The arms spread about 0.6 mm to pass the idler's hub, then it drops into the Ø7 hole. Fit 4 × M3×6 in the driven-side counterbores and 4 × M3×8 on the idler side.
-10. Before powering up, turn both joints by hand to each stop and check that the cables still have slack there. Set the software limits (−85° to +40° tilt, ±155° pan), the torque limit and the overload protection in the driver before the first powered move.
-11. Bolt the camera on with the ¼-20 screw, then route and tie the cables as above.
+1. Thread the pan servo's cables out through the base windows and press the servo into its pocket. To remove it later, push up through the hole in the base plate.
+2. Centre the pan servo (2048) and press its horn on with the four screw holes on the diagonals (45°, 135°, 225°, 315°), as near as the spline allows.
+3. Press the bearing onto the hub's spigot from above, pushing on the inner race only, until it sits on the shoulder. Then lower the pair into the cap from above and press the outer race down onto the cap's lip. Don't push the hub up into a bearing that's already in the cap: that pushes the bearing out of its bore.
+4. Set the cap on the base: the spigots around the four screw holes drop into the sockets under the cap, so it sits one way only and the holes line up. The hub lands flat on the horn. The hub bolts on in any of four positions: use the one where the notch in its top ring points at the index mark on the cap top (−X). Drive 4 × M3×6 horn screws through the hub's open top into the horn, then the 4 cap screws into the base.
+5. Lay the pan head on the hub, turning it until the key ring drops into the groove (one position only), and drive 4 × M2×6 through the tilt pocket floor into the hub.
+6. Press the tilt servo into the pan head's holder, horn toward +Y. The 4 side screws are optional.
+7. Slide the strap down over the servo, with its key tab into the notch on the +X wall. Fit 4 × M2×6 loosely through the flange slots, press the strap down firmly by hand, then tighten.
+8. Centre the tilt servo and take out the driven horn's centre screw (its head reaches 1.5 mm past the arm's inner face). Lower the yoke over both horns: the arms spread a little to pass the idler's hub, then both lips land on the horns and the holes line up. Refit the horn's centre screw through the Ø7 hole, then fit 4 × M3×6 on each side.
+9. Before powering up, turn both joints by hand to each stop and check that the cables still have slack there. Set the software limits (−85° to +40° tilt, ±155° pan), the torque limit and the overload protection in the driver before the first powered move.
+10. Bolt the camera on with the ¼-20 screw and its nylon washer, then route and tie the cables as above.
 
 ## Still to check on the printed parts
 
-- [ ] Pocket fit with the 7.4 V servos; adjust `fitL` / `fitW` if needed.
+- [ ] Friction fits at 0.1 mm: pan servo in the base, tilt servo in the head, hub in the bearing (`hubD`). Adjust `fitL` / `fitW`, `TiltPocketSk` or `hubD` if they're too tight or loose.
 - [ ] Which face has which pair of case holes: confirm the hole positions on a real servo against the screw holes in the parts.
-- [ ] Bearing press fit in the cap (`bearingBore`) and the hub's slip fit in the bearing.
-- [ ] Stack height: the hub-to-horn gap (0.3 mm on the model) and the shims that fill it (step 5).
-- [ ] Camera sleeve (`lipGap`): the bulge drops in from above, sits on the floor and seats on the back plate. The bulge's sides vary from 22.5 to 24.9 mm from the centre, so the sides grip only at the widest points.
+- [ ] Servo-kit screw lengths: the counterbores assume M3×6 horn screws and M2×6 self-tappers. Longer kit screws need deeper counterbores.
+- [ ] Servo-kit screw count: the design uses 16 × M3×6 and 8 × M2×6 (12 with the optional holder screws). Count what two kits hold.
+- [ ] Horn lips: the idler lip's inner face overhangs in the yoke's print orientation and may sag. Trial-fit the yoke on a horn and ease the lip if it's tight.
+- [ ] Camera sleeve (`lipGap`): the bulge drops in from above, sits on the floor and seats on the back plate. The bulge's sides are at most 24.45 mm from the centre (detailed mesh), and the sleeve ribs stand 0.2 mm off them.
 - [ ] Which way the 90° USB-C plug turns; cable lengths through both loops.
-- [ ] Strap fit: the cap ribs should need a firm push to line up the flange holes, and the servo shouldn't rattle once the strap is screwed down. Trim the ribs if they're too tight.
+- [ ] Strap fit: the strap should press down by hand, and the servo shouldn't rattle once the strap is screwed down. Trim the ribs if they're too tight.
 - [ ] Stops: each joint stops on its block or lug by hand, with the cables slack at every stop.
 - [ ] Re-tighten the screws you can reach (strap flanges, holder faces, yoke) after the first hour of driving.
-- [ ] The idler-side arm's boss clears the bus plugs (about 0.8 mm on the model).
+- [ ] The idler-side arm's boss clears the bus plugs (1.36 mm on the model at the nose-up stop).
+- [ ] Tilt-holder screw depth: check the real servo's M2 bosses take 3.4 mm (+Y) and 3.8 mm (−Y).
 
 ## Sources
 
