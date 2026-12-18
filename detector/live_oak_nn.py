@@ -2,7 +2,8 @@
 
     python detector/live_oak_nn.py [--blob path.blob] [--shaves-threads 2]
 
-Default blob: m1280_v2 compiled at 640x384 (detector/oak/export_rvc2.sh). The camera gives 1280x720
+Default blob: n640_v2 (YOLO11n-pose, 640, sweep-blur trained), 15 fps on the original OAK-D, ~140 ms latency.
+The m1280_v2 blob also runs (best_640x384_6shave.blob next to its weights) but only at < 4 fps. The camera gives 1280x720
 ISP frames for display and a 640x360 preview, padded to 640x384 (12 px top and bottom) for the network.
 Output (1, 30, 5040): rows 0-3 box cx, cy, w, h in input px; 4-5 class scores (standing, lying, already
 sigmoid); 6-29 eight keypoints as x, y, visibility (already sigmoid). NMS runs on the host.
@@ -29,7 +30,7 @@ from live_oak import draw, text, to_json  # noqa: E402
 W, H = 1280, 720
 NW, NH, PAD = 640, 384, 12  # network input; the 640x360 preview is padded by 12 px top and bottom
 SCALE = W / NW
-DEFAULT_BLOB = Path.home() / "can_data/runs/m1280_v2/weights/best_640x384_6shave.blob"
+DEFAULT_BLOB = Path.home() / "can_data/runs/n640_v2/weights/best_640x384_6shave.blob"  # YOLO11n-pose, sweep-blur trained
 HELP = ["q quit   s save   k keypoint ids   o can outline   w weak (gray) boxes   h hide this help"]
 
 

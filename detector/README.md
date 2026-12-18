@@ -79,6 +79,24 @@ The original OAK-D (RVC2) runs FP16 blobs from OpenVINO 2022.3, the last OpenVIN
 
 Output of the detector blob: (1, 30, 5040), one column per anchor. Rows 0-3 are the box (cx, cy, w, h in input pixels), rows 4-5 the class scores (standing, lying), and rows 6-29 the 8 keypoints as (x, y, visibility logit). The Luxonis YOLO pose parser should decode it on-device. The blobs are under `~/can_data/runs/n640_v1/weights/` and `~/can_data/attr/v1/` on the desktop, not in git.
 
+### Running on the camera (2026-12-18)
+
+[live_oak_nn.py](live_oak_nn.py) runs the detector blob on the OAK-D itself; the host only decodes the (30, 5040) output, runs NMS and draws.
+
+- **n640_v2** (YOLO11n-pose at 640, fine-tuned from n640_v1 with the keypoint-confidence fix and sweep motion blur on half the training images, 40 epochs, no early stopping): a steady **15 fps** (the camera rate) with about 140 ms from capture to result. The medium model compiled at 640x384 runs at under 4 fps and, trained at 1280, misses cans at 640.
+- n640_v1 gives keypoint confidence 0 on real frames (trained before the fix), so don't use it.
+- Held-out sim, 400 frames each, imgsz 640, median floor error with the exact camera pose (n640_v2):
+
+| | recall 0.4-0.6 m | recall 1-1.5 m | recall 1.5-2 m | error at 0.4-0.6 m | false positives/image (conf 0.25) |
+| --- | --- | --- | --- | --- | --- |
+| Office | 1.000 | 0.957 | 0.909 | 1.2 mm | 0.46 |
+| Hospital | 1.000 | 0.986 | 0.960 | 1.3 mm | 0.16 |
+| eval_v2 with 30 px pan blur | 1.000 | 1.000 | 0.969 | 1.3 mm | 0.11 |
+
+  For comparison, m1280_v2 (no blur training) finds 53% of cans at 1.5-2 m with 30 px of blur.
+- On real frames the keypoint outline fits to 3-5 px, against 1-2 px for m1280 on the GPU. Good for finding cans; for grasp positions, average a few still frames or use the larger model.
+- Real false positives seen so far: a black cable at the frame edge as a "lying" can (0.73), a CO2 monitor display (0.57). The viewers count a detection as a can at confidence 0.6 or more and draw weaker ones in gray.
+
 ## Open items
 
 - **Real-world accuracy is unmeasured.** Everything above is in sim with perfect intrinsics. Next step: photos of real cans from the robot camera at taped, measured floor spots.
