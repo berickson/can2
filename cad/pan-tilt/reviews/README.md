@@ -26,6 +26,8 @@ Checks:
 
 Not yet tried on the real parts: the right-angle USB routing and powered servo runs.
 
+Exporting v3: print faces aren't saved in the `.sc`. Before exporting, drive pan and tilt to 0, then set each with `body.print_face`: Base (−5,20,−4), BearingCap (0,24,52), PanHub (0,−12,53.1), PanHead (10,10,67), TiltStrap (0,−16.5,122), Yoke (−22,22,170). Expected 3MF heights: Base 57.0, BearingCap 13.9, PanHub 15.2, PanHead 36.05, TiltStrap 33, Yoke 38.5. (The 2026-12-16 list further down is for v1.)
+
 ## Status: critique 3 applied (2026-12-17)
 
 What changed:
