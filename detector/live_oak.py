@@ -42,6 +42,17 @@ HELP = ["q quit   s save   a auto-save every 2 s   1/2/3 save tagged 0.5/1/2 m",
         ", / . focus -/+   f autofocus once   e exposure cap"]
 
 
+def text(img, t, org, scale, color, thick=1):
+    """Text with a dark outline. The outline is the same text at the same thickness, shifted by 1-2 px:
+    OpenCV's glyph spacing grows with thickness, so a thicker backing pass drifts sideways on long lines."""
+    x, y = org
+    for dx in (-2, -1, 0, 1, 2):
+        for dy in (-2, -1, 0, 1, 2):
+            if dx or dy:
+                cv2.putText(img, t, (x + dx, y + dy), 0, scale, (0, 0, 0), thick, cv2.LINE_AA)
+    cv2.putText(img, t, (x, y), 0, scale, color, thick, cv2.LINE_AA)
+
+
 def to_json(o):
     """json.dumps fallback for numpy arrays and scalars (keypoints, outline polylines, pnp error)."""
     if isinstance(o, np.ndarray):
@@ -103,8 +114,7 @@ def draw(img, cans, K, show_ids, show_outline=True):
             lines.append("partial")
         for li, t in enumerate(lines):
             y = max(y0 - 8 - 18 * (len(lines) - 1 - li), 14)
-            cv2.putText(img, t, (max(x0, 0), y), 0, 0.55, (0, 0, 0), 4, cv2.LINE_AA)
-            cv2.putText(img, t, (max(x0, 0), y), 0, 0.55, (255, 255, 255), 1, cv2.LINE_AA)
+            text(img, t, (max(x0, 0), y), 0.55, (255, 255, 255))
 
 
 def main():
@@ -200,12 +210,10 @@ def main():
             hud = "%s  %.0f fps  %d cans  lens %s  exp %.1f ms%s iso %d%s" % (
                 names[mi], fps, len(cans), lens_now, exp_ms, " (cap %g)" % a.max_exposure_ms if cap_on else " (no cap)", iso,
                 "  AUTO-SAVE" if auto else "")
-            cv2.putText(vis, hud, (10, H - 12), 0, 0.7, (0, 0, 0), 4, cv2.LINE_AA)
-            cv2.putText(vis, hud, (10, H - 12), 0, 0.7, (0, 255, 255), 2, cv2.LINE_AA)
+            text(vis, hud, (10, H - 12), 0.7, (0, 255, 255), 2)
             if show_help:
                 for hi, t in enumerate(HELP):
-                    cv2.putText(vis, t, (10, 24 + 22 * hi), 0, 0.6, (0, 0, 0), 4, cv2.LINE_AA)
-                    cv2.putText(vis, t, (10, 24 + 22 * hi), 0, 0.6, (255, 255, 255), 1, cv2.LINE_AA)
+                    text(vis, t, (10, 24 + 22 * hi), 0.6, (255, 255, 255))
             if flash > 0:  # brief on-screen confirmation of a save
                 cv2.putText(vis, "SAVED" + (" " + last_tag if last_tag else ""), (W - 260, 50), 0, 1.2, (0, 255, 0), 3, cv2.LINE_AA)
                 flash -= 1
