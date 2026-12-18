@@ -1,6 +1,6 @@
 """Live can detector running ON the OAK-D (Myriad X); the host only decodes the output and draws.
 
-    python detector/live_oak_nn.py [--blob path.blob] [--shaves-threads 2]
+    python detector/live_oak_nn.py [--blob path.blob] [--fps 15] [--threads 2]
 
 Default blob: n640_v2 (YOLO11n-pose, 640, sweep-blur trained), 15 fps on the original OAK-D, ~140 ms latency.
 The m1280_v2 blob also runs (best_640x384_6shave.blob next to its weights) but only at < 4 fps. The camera gives 1280x720
