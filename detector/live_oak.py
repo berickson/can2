@@ -9,7 +9,7 @@ The camera is handheld, so there is no camera pose: the distance shown for stand
 PnP on the 8 rim keypoints (camera to can base centre, assumes a 66 mm can). Every full can also
 shows a rough range from its box width (fx * 66 mm / pixels), which works even when keypoints do not.
 
-Keys:  q quit | s save frame (raw + annotated) | a toggle auto-save every 2 s | m switch model | k keypoint ids
+Keys (also listed on the image; h hides them):  q quit | s save frame (raw + annotated) | a toggle auto-save every 2 s | m switch model | k keypoint ids
        o  toggle the virtual can outline (projected from the PnP pose; green = good fit, orange = > 3 px)
        1 / 2 / 3  save a frame tagged as a measured 0.5 / 1.0 / 2.0 m (camera lens to can center)
        , / .  lens position -/+ 3 (manual focus) | f  autofocus once on the center, then hold (read the lens position off the HUD)
@@ -31,10 +31,24 @@ from can_geometry import can_outline, pnp_pose  # noqa: E402
 from infer import CanPipeline, camera_R  # noqa: E402
 
 RUNS = Path.home() / "can_data/runs"
-MODELS = {"m1280": (RUNS / "m1280_v1/weights/best.pt", 1280), "n640": (RUNS / "n640_v1/weights/best.pt", 640)}
+MODELS = {"m1280": (RUNS / "m1280_v2/weights/best.pt", 1280), "m1280v1": (RUNS / "m1280_v1/weights/best.pt", 1280), "n640": (RUNS / "n640_v1/weights/best.pt", 640)}
 ATTR = Path.home() / "can_data/attr/v1/best.pt"
 KCOL = [(80, 255, 80), (0, 220, 255), (60, 60, 255), (255, 120, 0)]  # front, right, back, left (BGR)
 W, H = 1280, 720
+
+
+HELP = ["q quit   s save   a auto-save every 2 s   1/2/3 save tagged 0.5/1/2 m",
+        "m switch model   k keypoint ids   o can outline   h hide this help",
+        ", / . focus -/+   f autofocus once   e exposure cap"]
+
+
+def to_json(o):
+    """json.dumps fallback for numpy arrays and scalars (keypoints, outline polylines, pnp error)."""
+    if isinstance(o, np.ndarray):
+        return o.tolist()
+    if isinstance(o, np.generic):
+        return o.item()
+    raise TypeError(f"not JSON serializable: {type(o).__name__}")
 
 
 def make_pipeline(fps):
@@ -149,6 +163,7 @@ def main():
         q = dev.getOutputQueue("isp", maxSize=2, blocking=False)
         R0, t0 = camera_R(math.radians(30)), np.array([0, 0, 0.3])  # dummy pose (rays unused here)
         auto, last_auto, show_ids, show_outline, fps, tprev = False, 0.0, False, True, 0.0, time.time()
+        show_help = True
         flash, last_tag = 0, ""
         win = "can detector (q quit, s save, 1/2/3 save at 0.5/1/2 m, a auto-save, m model, k ids)"
         cv2.namedWindow(win, cv2.WINDOW_NORMAL); cv2.resizeWindow(win, W, H)
@@ -187,6 +202,10 @@ def main():
                 "  AUTO-SAVE" if auto else "")
             cv2.putText(vis, hud, (10, H - 12), 0, 0.7, (0, 0, 0), 4, cv2.LINE_AA)
             cv2.putText(vis, hud, (10, H - 12), 0, 0.7, (0, 255, 255), 2, cv2.LINE_AA)
+            if show_help:
+                for hi, t in enumerate(HELP):
+                    cv2.putText(vis, t, (10, 24 + 22 * hi), 0, 0.6, (0, 0, 0), 4, cv2.LINE_AA)
+                    cv2.putText(vis, t, (10, 24 + 22 * hi), 0, 0.6, (255, 255, 255), 1, cv2.LINE_AA)
             if flash > 0:  # brief on-screen confirmation of a save
                 cv2.putText(vis, "SAVED" + (" " + last_tag if last_tag else ""), (W - 260, 50), 0, 1.2, (0, 255, 0), 3, cv2.LINE_AA)
                 flash -= 1
@@ -198,7 +217,7 @@ def main():
                 stem = time.strftime("%Y%m%d_%H%M%S") + "_%03d" % int((now % 1) * 1000) + tag
                 cv2.imwrite(str(save / f"{stem}.jpg"), frame, [cv2.IMWRITE_JPEG_QUALITY, 95])
                 cv2.imwrite(str(save / f"{stem}_det.jpg"), vis, [cv2.IMWRITE_JPEG_QUALITY, 85])
-                (save / f"{stem}.json").write_text(json.dumps({"model": names[mi], "cans": cans}))
+                (save / f"{stem}.json").write_text(json.dumps({"model": names[mi], "cans": cans}, default=to_json))
                 last_auto = now
                 last_tag = {"_d050": "0.5 m", "_d100": "1.0 m", "_d200": "2.0 m"}.get(tag, "")
                 print("saved", stem, len(cans), "cans")
@@ -219,6 +238,8 @@ def main():
                 c = dai.CameraControl(); c.setAutoFocusMode(dai.CameraControl.AutoFocusMode.AUTO); c.setAutoFocusTrigger(); ctl_q.send(c)
             if k == ord("k"):
                 show_ids = not show_ids
+            if k == ord("h"):
+                show_help = not show_help
             if k == ord("o"):
                 show_outline = not show_outline
             if k == ord("m") and len(names) > 1:
