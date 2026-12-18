@@ -74,12 +74,14 @@ def main():
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--blur-p", type=float, default=0.0, help="fraction of training images given sweep motion blur (see blur.py)")
     ap.add_argument("--lr0", type=float, default=0.01)
+    ap.add_argument("--patience", type=int, default=12,
+                    help="early-stopping epochs; use 0 for fine-tunes, whose val score dips after warmup and can stay below epoch 1 for a while")
     a = ap.parse_args()
     global BLUR_P
     BLUR_P = a.blur_p
     assert uloss.v8PoseLoss.calculate_keypoints_loss is calculate_keypoints_loss
     YOLO(a.model).train(data=str(Path(a.data).expanduser()), epochs=a.epochs, imgsz=a.imgsz, batch=a.batch,
-                        patience=12, project=a.project, name=a.name, exist_ok=True, workers=a.workers,
+                        patience=a.patience, project=a.project, name=a.name, exist_ok=True, workers=a.workers,
                         cos_lr=True, lr0=a.lr0, close_mosaic=a.close_mosaic, hsv_h=0.02, hsv_s=0.6, hsv_v=0.5, degrees=3.0)
 
 
