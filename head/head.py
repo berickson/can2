@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from host_link import HostLink
+from host_link import READ_REGISTER, WRITE_REGISTER, HostLink
 
 HERE = Path(__file__).resolve().parent
 TICKS_PER_RAD = 4096 / (2 * math.pi)
@@ -145,6 +145,12 @@ class Head:
         self.target = {n: self.clamp(n, v) for n, v in q.items()}
         # torque on at the present ticks, clearing any latched failsafe (protocol: goals must be present positions)
         self.link.command(1, torque=True, goals={i: pos[i] for i in self.ids.values()}, clear_failsafe=True)
+        # running torque limit (48) = each servo's configured max torque (EEPROM 16). Otherwise it is whatever the
+        # failsafe restored, which is the power-up value from before any EEPROM change.
+        for i in self.ids.values():
+            _, p = self.link.request(READ_REGISTER, bytes([i, 16, 2]))
+            if p[2]:
+                self.link.request(WRITE_REGISTER, bytes([i, 48]) + bytes(p[3:5]))
         self.running = True
         self.thread = threading.Thread(target=self._loop, daemon=True)
         self.thread.start()
