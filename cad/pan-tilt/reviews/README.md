@@ -10,6 +10,49 @@ The pan-tilt is designed in `../red_crash_pan_tilt.sc` (SolidCraft) and describe
   - To rerun the scripts, re-export each body with `file.export_stl` and fix the hard-coded paths in `common.py`.
 - **`review-3.md`:** an independent review of v2 (2026-12-17), done on STLs exported at rest pose. Its scripts are in `review-3-scripts/` (paths point at a session scratchpad; adapt them as for review 2).
 
+## Status: v5, cable guide rebuilt from measured cable (2026-12-18)
+
+The printed v4 guide didn't fit the real cable: its plug and cable sizes were photo estimates. Measured sizes, now modelled in `Ref_USBplug`:
+- a slot collar, 5.6 × 10.8 mm, standing 2 mm off the camera;
+- a rigid Ø8 barrel (plug body and strain relief) 38 mm long. Its closed end is 3 mm past the collar, so the strain relief ends at Y −23.6, outboard of the idler arm;
+- a Ø4.5 cable, bending comfortably at R16 only after the strain relief.
+
+The camera stays where v4 put it. The old guide (`CableSpine`, `CableArc`, `CableDrop`, `CableInletFlare`, its rounds and the hand-added `Fillet1`) is deleted. New:
+- `GuideBlock`: Y −17.7 to −44.1, Z 117.5–139.7, X −22 (bed) to 9.5, with an R20.5 quarter-round top.
+- `BarrelChannel`: 0.4 mm round the barrel, a 1.4 mm groove under the sleeve floor and through the block. It's open at the front and bottom, with 6.6 mm extra below for the plug's insertion travel.
+- `GuideArcSk`/`GuideArc` (R16 groove, 5.0 mm wide, 4.1 mm 45° snap mouth) and `GuideDropSk`/`GuideDrop` (exit at Z 117.5, Y −39.6).
+- `PlugClearanceSk`/`PlugClearance` (added afterwards for a second, unmeasured cable) opens the plug hole by 1.5 mm on every side. The barrel now has 1.9 mm at the sides and +Y end, and 1.5 mm below its insertion travel. Above, the floor is cut through to the camera (2 mm above the barrel), with a 45° slope at the front end. The collar hole falls inside it.
+- Rounds: `GuideBotOuterR` (R1.5), `GuideFrontBotR` and `GuideFrontInR` (R1), `GuideArcFrontR`, `GuideExitR` and `GuideExitInR` (R0.8), `GuideSleeveR` (R0.6; R1 runs into the barrel channel).
+
+Checks:
+- Interference: only the three declared pairs; the plug doesn't touch the yoke.
+- Tilt sweep from −92° to 46.5° at 2.5° steps: no overlaps. Plug to strap 4.6 mm (v4: 2.5), yoke to strap 0.40 mm, bus plugs 1.36 mm.
+- 3MF: Yoke still 38.5 mm tall on its back face; other heights unchanged.
+
+The Yoke gains about 6 g. `images/cable_guide.png` shows the yoke from the front with the plug.
+
+## Status: v4, camera raise and USB cable guide (2026-12-18, superseded by v5)
+
+The lowest-profile right-angle USB-C cable available (sized from a photo: 12.5 mm drop, Ø9 body, 16 mm boot) didn't fit under v3's camera, which had room for 8 mm.
+- **Camera and sleeve raised 6 mm:**
+  - the sleeve features and camera envelope moved up 6 mm;
+  - the `OAKD_ref` rigid joint moved up 6 mm;
+  - both arm sketches stretched. Each arm's front edge was extended along its original line, so the nose-down stop on the driven side is unchanged.
+- **`Ref_USBplug`** now models the measured plug (`EnvPlugCollar/Body/Boot`).
+- **Cable guide on the idler arm:**
+  - `CableSpine` thickens the arm outboard above the horn.
+  - `CableArcSk`/`CableArc`, `CableDropSk`/`CableDrop` and `CableInletFlare` cut a groove open to the front: 5.4 mm wide, an R9 bend, and an exit 11.6 mm from the tilt axis. The 4.4 mm snap mouth is a pair of 45° ridges with a 45° lead-in, so nothing in the groove overhangs when the yoke prints on its back face.
+  - Rounds: `SpineOuterR` (R2), `SpineTopR` and `SpineFrontBotR` (R1.2), `SpineFrontInR` and `SpineArmJoinR` (R1.5), `CableExitR` and `FlareR1/2` (R0.8). The exit's outer edge stays sharp: only 0.4 mm of flat face is left there between the groove and the R2 outer round.
+  - The old tie slots (`TieSlotArm1/2`, `TieChannelInner`) were deleted.
+
+Checks:
+- Interference: only the three declared pairs.
+- Tilt sweep at 2.5° steps: no overlaps. The plug clears the strap and pan head by 2.5 mm, yoke to strap is 0.40 mm, and the bus plugs clear by 1.36 mm.
+- 3MF: the Yoke is still 38.5 mm tall on its back face, and the other heights are unchanged.
+
+Not checked on real parts: the plug size and the 5 mm cable diameter are photo estimates.
+
+
 ## Status: v3 from the second print (2026-12-17)
 
 The second print assembled much better, and the 0.1 mm friction fits fixed the servo wobble. Two problems remained:
