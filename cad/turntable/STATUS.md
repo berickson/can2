@@ -1,5 +1,11 @@
 # Turntable status (newest first)
 
+## 2026-12-20: zero pointer and side ticks
+
+- Base: the floor index line is replaced by a zero pointer at −X: 8 x 10 mm post up to the platter top, rib to the cradle, pointed nose 1.5 mm from the platter edge, engraved line on its top and outer face. Follows platD (checked at Ø115).
+- Platter: every tick runs out over the rim and down the side as a 0.6 mm groove (0.8 / 1.2 / 2.0 mm wide for 10° / 45° / 0°).
+- No overlaps; platter to base now 1.5 mm (the nose). Base STL, platter STL, 3MF, .sc and pictures re-exported.
+
 ## 2026-12-20: 45° marks and labels
 
 - Platter: larger ticks every 45° (8.5 x 1.2 mm), the 0° tick widened to 2 mm, and engraved labels 0-315 (5 mm, Liberation Sans) increasing clockwise seen from above. The tick and label positions follow platD (checked at Ø115). No overlaps. Platter STL, 3MF, .sc and pictures re-exported.

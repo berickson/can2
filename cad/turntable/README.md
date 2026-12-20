@@ -9,7 +9,7 @@ A printed turntable for scanning soda-can labels. A 12 oz can stands on a platte
 | `can_turntable.sc` | SolidCraft design: the four parts, fit parameters, and reference models (servo, bearing, can) |
 | `turntable_base.stl`, `turntable_bearing_cap.stl`, `turntable_hub.stl`, `turntable_platter.stl` | one STL per part, lying on its print face |
 | `can_turntable_print.3mf` | all four parts on their print faces |
-| `images/` | `assembly_iso.png`, `turntable_iso.png` (no can), `platter_top.png` (angle marks from above), `section_xz.png` (section through the axis) |
+| `images/` | `assembly_iso.png`, `turntable_iso.png` (no can), `platter_top.png` (angle marks from above), `zero_pointer.png` (the pointer and the side ticks), `section_xz.png` (section through the axis) |
 | `BRIEF.md`, `STATUS.md` | the design brief and the work log |
 
 The pan stage of the pan-tilt head ([docs/pan-tilt-design.md](../../docs/pan-tilt-design.md)) is copied here: the upright servo in a friction-fit pocket, the 6806ZZ bearing in a cap screwed to the base, and the hub screwed to the horn and pressed into the bearing's inner race. The bearing takes the can's weight and any side load; the servo only turns it. The pan-tilt file was not changed.
@@ -39,7 +39,7 @@ Heights are from the top of the base floor (Z 0), the same datum as the pan-tilt
   New on this base:
   - four Ø12.5 × 1 mm pockets for the rubber feet at (±72, ±72);
   - two zip-tie slots (1.8 × 3.2 mm, 10 mm apart) at the −Y edge, with a 1.4 mm channel underneath so the tie lies flush;
-  - an engraved 8 × 1.2 mm index line at −X (r 58–66), the fixed reference for the platter's 0° tick;
+  - a **zero pointer** at −X: an 8 × 10 mm post from the floor up to the platter's top (Z 74.5), tied to the cradle's back wall by a 4 mm rib (Z 0–45). At platter height a pointed nose (0.8 mm tip) reaches to 1.5 mm from the platter's edge, so you line a tick on the platter's side up with it directly. A line is engraved along the post's top and 40 mm down its outer face. The post and nose follow `platD`;
   - style: R8 plan corners, R2.5 wall-to-floor fillets on the long runs, R4 cradle corners, R1 on the floor's top edge, 0.5 mm chamfer on the bed edge.
 - **Bearing cap.** The pan-tilt cap without the pan-stop tooth:
   - 42.2 mm bearing bore (`bearingBore`) with a 0.5 mm lead-in;
@@ -60,9 +60,9 @@ Heights are from the top of the base floor (Z 0), the same datum as the pan-tilt
   - 4 × M2 holes in Ø4.4 counterbores 2.9 mm deep in the boss, with 2 mm of plastic under the heads. Any head up to 2.9 mm tall sits below the boss top (a 1.6 mm pan head ends 1.3 mm below it and 1.8 mm below the rim), so a flat object laid on the platter, or on the boss inside the recess, never touches a screw;
   - a Ø66.6 can recess (`recessD`), 2.5 mm deep (`recessDepth`), with a 0.5 mm lead-in chamfer;
   - a Ø48.5 centring boss (`ringD`), 2 mm tall (`ringH`) with a 0.8 mm lead-in, standing in the recess. It fits inside the can's standing ring and does the centring: a can's bottom tapers in for its lowest 8–10 mm, so the 2.5 mm recess alone barely touches it;
-  - angle marks, all engraved 0.6 mm deep: 36 ticks every 10° (4 mm long, 0.8 wide), larger ticks every 45° (8.5 mm long, 1.2 wide), and a 2 mm wide tick at 0°;
-  - the 45° marks are labelled 0, 45, 90 … 315 (5 mm numbers, built-in Liberation Sans) between the recess and the ticks. Each number's top points at the centre, so it reads upright from outside the platter at that spot. The numbers increase **clockwise seen from above**, so the label at the base's index line is how far the platter has turned counter-clockwise from 0 (positive about +Z). If the servo's positive direction turns out to be clockwise, the reading is the negative of the servo angle.
-  - The 0° tick sits at −X over the hub's key notch, so with the servo centred (2048, `zero_tick` in head/calibration.yaml) it lines up with the index line on the base.
+  - angle marks, all engraved 0.6 mm deep: 36 ticks every 10° (0.8 wide, 7 mm on the top), larger ticks every 45° (1.2 wide, 11.5 mm on the top) and a 2 mm wide tick at 0°. Every tick runs out over the rim and straight down the platter's side, so from the side the platter has vertical guide lines to match against the zero pointer;
+  - the 45° marks are labelled 0, 45, 90 … 315 (5 mm numbers, built-in Liberation Sans) between the recess and the ticks. Each number's top points at the centre, so it reads upright from outside the platter at that spot. The numbers increase **clockwise seen from above**, so the label at the zero pointer is how far the platter has turned counter-clockwise from 0 (positive about +Z). If the servo's positive direction turns out to be clockwise, the reading is the negative of the servo angle.
+  - The 0° tick sits at −X over the hub's key notch, so with the servo centred (2048, `zero_tick` in head/calibration.yaml) it lines up with the zero pointer on the base.
 
 There are no hard stops. Nothing on the platter has a cable, and `calibration.yaml` limits the turntable to ±179°, inside the servo's single turn.
 
@@ -87,7 +87,7 @@ PLA, 0.2 mm layers, 3 walls (the 0.1 mm fits were tuned on the pan-tilt print at
 
 | Part | Print face | Height | Notes |
 |---|---|---|---|
-| Base | floor underside | 57 mm | foot pockets (Ø12.5, 1 mm) and the tie channel bridge; window tops are 45°. Print it with dense infill (40 % or more) if you want it heavier; see Stability |
+| Base | floor underside | 78.5 mm (the zero pointer) | foot pockets (Ø12.5, 1 mm) and the tie channel bridge; window tops are 45°; the pointer's nose overhangs 2.1 mm at its underside (no support needed). Print it with dense infill (40 % or more) if you want it heavier; see Stability |
 | Bearing cap | flat bottom | 13.9 mm | the socket ceilings bridge (as on the pan-tilt cap) |
 | Hub | flat bottom (horn side) | 15.7 mm | the cone carries the race shoulder at 45° |
 | Platter | bottom | 7 mm | the key groove prints as a 3.1 mm annular bridge (as on the pan head); the top is the last layer, so it is the flat matte face. The labels' strokes are about 0.65 mm wide: fine with a 0.4 mm nozzle; paint or fill them with a marker for contrast |
@@ -101,7 +101,7 @@ About 224 cm³ of parts in all (base 147, platter 55, cap 13, hub 8).
 3. Press the horn on with its screw holes on the diagonals (45°, 135°, 225°, 315°), as near as the spline allows.
 4. Press the bearing onto the hub's spigot from above, pushing on the inner race only, until it sits on the shoulder. Lower the pair into the cap and press the outer race down onto the lip. (Pushing the hub up into a bearing already in the cap pushes the bearing out of its bore.)
 5. Set the cap on the base: the spigots drop into its sockets, one way only. Turn the hub until the notch in its ring points at the cap's index mark (−X). Drive 4 × M3×6 through the hub into the horn, then 4 × M3×6 through the cap into the base.
-6. Lay the platter on the hub and turn it until the key drops into the groove (one position only). Drive 4 × M2×6 through the boss into the hub. The 0° tick should now point at the base's index line.
+6. Lay the platter on the hub and turn it until the key drops into the groove (one position only). Drive 4 × M2×6 through the boss into the hub. The 0° tick and its groove down the platter's side should now line up with the zero pointer's nose.
 7. Stick the four feet into their pockets.
 
 Use: connect the servo to the head's bus, then run `label_capture.py record NAME`, stand the can on the platter (its standing ring around the boss) and press `s`. The scan steps 5° at a time over about 350°, and `label_capture.py unwrap NAME` builds the texture.
@@ -133,7 +133,7 @@ Run in SolidCraft on the design as committed. Every feature was also built again
 | Servo pocket fit | 0.1 mm per side | 0.1 on all four sides (servo 10.2 / −35.2 / ±12.4, walls 10.3 / −35.3 / ±12.5) | pass |
 | Stack heights vs the pan-tilt | horn 53.1, hub bottom 53.1, bearing 59–66 | horn top 53.1, hub 53.1–68.8, bearing 59.0–66.0 | pass |
 | Interference (base, cap, hub, platter, servo, bearing, can) | no overlaps | 0 overlaps, 7 pairs checked, none unchecked | pass |
-| Platter to bearing / cap / base | ≥ 1 mm | 1.5 / 1.6 / 14.5 mm | pass |
+| Platter to bearing / cap / base | ≥ 1 mm | 1.5 / 1.6 / 1.5 mm (the zero pointer's nose; 1.62 at 0°, where it faces the 2 mm groove) | pass |
 | Other clearances | — | cap to servo top 0.6 mm (the servo's float, as on the pan-tilt); base to hub 1.1 mm | as designed |
 | Concentric: servo output, hub, platter, recess, boss | same axis | horn r10, hub spigot r15, platter rim r52.5, recess r33.3, boss r24.25 and key groove all on (0, 0) to 1e-14 mm; platter screw holes on the hub pilots, hub horn holes on the horn's holes (4.950 vs 4.9497) | pass |
 | Rebuild after parameter changes | no failing features | fitL/fitW 0.3, recessD 68, recessDepth 3, ringD 49.5, ringH 2.5, keyGap 0.1, bearingBore 42.4, hubD 29.8 at once: 125 features, none failing; pocket walls moved to 0.3 per side | pass |
@@ -167,5 +167,5 @@ So a 5 N push would knock the can over long before it reached the base. For the 
 - [ ] Friction fits as on the pan-tilt: servo in the pocket (`fitL`/`fitW`), bearing in the cap (`bearingBore`), hub in the bearing (`hubD`).
 - [ ] The servo cable fits through the window and lies flat under the floor-level tie, and the tie slots take a 2.5 mm tie.
 - [ ] Screw count in one servo kit (8 × M3×6, 4 × M2×6).
-- [ ] With the servo at 2048 and the hub and platter fitted as in steps 5–6, the 0° tick points at the base's index line.
+- [ ] With the servo at 2048 and the hub and platter fitted as in steps 5–6, the 0° groove lines up with the zero pointer.
 - [ ] Does it get pushed over in use? See Stability: add ballast if it does.
