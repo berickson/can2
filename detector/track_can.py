@@ -150,12 +150,19 @@ def main():
                         tracked = max(strong, key=lambda c: c["conf"])
                     locked, last_seen = tracked["dir"], time.monotonic()
                     if tracking:
-                        pan_t, tilt_t = Kinematics.aim(tracked["dir"])
+                        # 3D aim point: the detection's ray (from the capture-time camera) meets the height of
+                        # the can's visible centre: mid-can seen from the side, the lid seen from above. Exact IK
+                        # to that point accounts for the camera sitting 68 mm above the tilt axis, which makes
+                        # direction-only aiming overshoot and hunt when the can is within ~15 cm.
+                        dvec, C = tracked["dir"], T[:3, 3]
+                        zt = 0.033 if tracked["pose"] == "lying" else 0.061 + 0.061 * max(0.0, -dvec[2])
+                        if dvec[2] < -0.05 and C[2] > zt:
+                            pan_t, tilt_t = kin.aim_point(C + (zt - C[2]) / dvec[2] * dvec)
+                        else:
+                            pan_t, tilt_t = Kinematics.aim(dvec)
                         tq = head.get_target()
-                        if tilt_t < math.radians(-75):
-                            # near straight down, pan is ill-defined (a few mm sideways = a big pan swing):
-                            # keep pan, steer with tilt only
-                            pan_t = tq["pan"]
+                        pan_t = tq["pan"] if pan_t is None else pan_t  # straight below the pan axis: keep pan
+                        tilt_t = tq["tilt"] if tilt_t is None else tilt_t
                         if max(abs(pan_t - tq["pan"]), abs(tilt_t - tq["tilt"])) > math.radians(a.deadband):
                             head.set_target(pan=pan_t, tilt=tilt_t)
                 elif tracking and time.monotonic() - last_seen > a.lost:

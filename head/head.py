@@ -73,6 +73,24 @@ class Kinematics:
                 T = T @ R
         return T
 
+    def aim_point(self, P, min_r=0.03):
+        """Exact pan, tilt (rad) that put a root-frame point on the optical axis, accounting for the camera's
+        offset from the tilt axis (u up, which matters a lot up close). The pan axis passes through the camera's
+        plane, so pan = atan2(y, x); in that vertical plane the axis line from the camera at (-u sin t, u cos t)
+        (relative to the tilt axis) along (cos t, sin t) passes the point (r, h) when h cos t - r sin t = u,
+        i.e. t = atan2(h, r) - asin(u / rho). Returns (pan or None, tilt or None): pan None when the point is
+        within min_r of the pan axis (ill-defined), tilt None when it is closer than u to the tilt axis."""
+        if not hasattr(self, "_tilt_z"):
+            j = {c["name"]: c for c in self.chain}
+            self._tilt_z = sum(j[n]["T"][2, 3] for n in ("head_mount", "pan", "tilt"))
+            self._u = j["camera_color_joint"]["T"][2, 3]
+        x, y, z = P
+        r, h = math.hypot(x, y), z - self._tilt_z
+        rho = math.hypot(r, h)
+        pan = math.atan2(y, x) if r >= min_r else None
+        tilt = math.atan2(h, r) - math.asin(self._u / rho) if rho > self._u * 1.05 else None
+        return pan, tilt
+
     @staticmethod
     def aim(direction):
         """Pan, tilt (rad) that point the optical axis along a root-frame direction (ignores the small offsets
