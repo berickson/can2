@@ -34,7 +34,8 @@ DEFAULT_BLOB = Path.home() / "can_data/runs/n640_v2/weights/best_640x384_6shave.
 HELP = ["q quit   s save   k keypoint ids   o can outline   w weak (gray) boxes   h hide this help"]
 
 
-def make_pipeline(blob, fps, threads, lens):
+def make_pipeline(blob, fps, threads, lens, control=False):
+    """control=True adds an XLinkIn "control" for runtime CameraControl (focus)."""
     p = dai.Pipeline()
     cam = p.create(dai.node.ColorCamera)
     cam.setBoardSocket(dai.CameraBoardSocket.CAM_A)
@@ -46,20 +47,26 @@ def make_pipeline(blob, fps, threads, lens):
     cam.setFps(fps)
     cam.initialControl.setManualFocus(lens)
 
-    manip = p.create(dai.node.ImageManip)
-    manip.initialConfig.setResizeThumbnail(NW, NH, 114, 114, 114)  # letterbox 640x360 -> 640x384
-    manip.initialConfig.setFrameType(dai.ImgFrame.Type.BGR888p)
-    manip.setMaxOutputFrameSize(NW * NH * 3)
-    cam.preview.link(manip.inputImage)
+    if control:
+        ci = p.create(dai.node.XLinkIn)
+        ci.setStreamName("control")
+        ci.out.link(cam.inputControl)
+    outs = [("isp", cam.isp)]
+    if blob is not None:  # blob=None: camera only (focus calibration)
+        manip = p.create(dai.node.ImageManip)
+        manip.initialConfig.setResizeThumbnail(NW, NH, 114, 114, 114)  # letterbox 640x360 -> 640x384
+        manip.initialConfig.setFrameType(dai.ImgFrame.Type.BGR888p)
+        manip.setMaxOutputFrameSize(NW * NH * 3)
+        cam.preview.link(manip.inputImage)
 
-    nn = p.create(dai.node.NeuralNetwork)
-    nn.setBlobPath(str(blob))
-    nn.setNumInferenceThreads(threads)
-    nn.input.setBlocking(False)
-    nn.input.setQueueSize(1)
-    manip.out.link(nn.input)
-
-    for name, src in (("isp", cam.isp), ("nn", nn.out)):
+        nn = p.create(dai.node.NeuralNetwork)
+        nn.setBlobPath(str(blob))
+        nn.setNumInferenceThreads(threads)
+        nn.input.setBlocking(False)
+        nn.input.setQueueSize(1)
+        manip.out.link(nn.input)
+        outs.append(("nn", nn.out))
+    for name, src in outs:
         x = p.create(dai.node.XLinkOut)
         x.setStreamName(name)
         src.link(x.input)

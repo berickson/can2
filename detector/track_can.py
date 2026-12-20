@@ -2,7 +2,12 @@
 
     ~/can_data/.venv/bin/python detector/track_can.py [--blob path.blob] [--max-speed 60] [--depth]
 
---depth also runs stereo depth and labels each can with stereo/PnP depth on its front face (see depth_check.py).
+--depth also runs stereo depth and labels each can with stereo/PnP depth on its front face (see depth_check.py),
+and CORRECTS the PnP distance with it (outline, rig position and range use the stereo scale; PnP keeps the pose).
+
+Focus: with head/focus.yaml (detector/focus_cal.py) the lens follows the top of the tracked can (lid centre from
+the pose), or with no can, where the optical axis meets can-top height (12.2 cm above the rig's surface).
+--focus N fixes the lens instead.
 
 Needs head/calibration.yaml calibrated (head/calibrate.py). Starts HOLDING where the head is; nothing moves until
 you press a key.
@@ -45,7 +50,7 @@ def main():
     ap.add_argument("--fps", type=float, default=15)
     ap.add_argument("--conf", type=float, default=0.3)
     ap.add_argument("--min-conf", type=float, default=0.6)
-    ap.add_argument("--focus", type=int, default=129)
+    ap.add_argument("--focus", type=int, default=None, help="fixed lens position 0-255 (default: auto from focus.yaml)")
     ap.add_argument("--max-speed", type=float, default=60, help="deg/s")
     ap.add_argument("--deadband", type=float, default=1.0, help="deg; smaller aim errors are ignored")
     ap.add_argument("--lost", type=float, default=1.5, help="s without the can before it stops and holds")
@@ -54,7 +59,12 @@ def main():
     a = ap.parse_args()
     save = Path(a.save_dir or Path.home() / "can_data/real" / ("depth_check" if a.depth else "track"))
     save.mkdir(parents=True, exist_ok=True)
-    pipeline = make_pipeline(a.blob, a.fps, 2, a.focus)
+    focus_fit = None
+    fy = Path(__file__).resolve().parent.parent / "head" / "focus.yaml"
+    if a.focus is None and fy.exists():
+        import yaml
+        focus_fit = yaml.safe_load(fy.read_text()).get("fit") or None
+    pipeline = make_pipeline(a.blob, a.fps, 2, a.focus if a.focus is not None else 129, control=True)
     if a.depth:
         from depth_check import add_stereo, stereo_ratio
         add_stereo(pipeline)
@@ -67,6 +77,8 @@ def main():
         q_isp = dev.getOutputQueue("isp", maxSize=8, blocking=False)
         q_nn = dev.getOutputQueue("nn", maxSize=4, blocking=False)
         q_d = dev.getOutputQueue("depth", maxSize=8, blocking=False) if a.depth else None
+        q_ctl = dev.getInputQueue("control")
+        lens_now, lens_sent_t, focus_d = (a.focus if a.focus is not None else 129), 0.0, None
         depths, ratio_hist, depth = deque(maxlen=10), {}, None
         frames, nn_times, lat = {}, deque(maxlen=30), 0.0
         show_ids, show_outline, show_weak, show_help = False, True, True, True
@@ -121,6 +133,14 @@ def main():
                                     ratio_hist.setdefault(cell, deque(maxlen=60)).append(r)
                                     c["ratio"], c["ratio_med"] = r, float(np.median(ratio_hist[cell]))
                                     c["pp"] = pp
+                                    # stereo sets the scale, PnP keeps the pose: slide the can along its ray
+                                    c["pnp_base_xyz"] = c["base_xyz"]
+                                    tv = pp[1] * r
+                                    c["stereo_dist"] = float(np.linalg.norm(tv))
+                                    c["outline"] = can_outline(K, pp[0], tv)
+                                    c["base_xyz"] = (T @ np.append(tv.ravel(), 1.0))[:3].tolist()
+                            c["tvec_used"] = pp[1] * c.get("ratio", 1.0)
+                            c["rvec"] = pp[0]
                 strong = [c for c in cans if not c["weak"]]
                 if strong:
                     # keep the can we were on (nearest in direction); otherwise take the most confident
@@ -142,6 +162,19 @@ def main():
                     head.set_target(**head.joints())  # lost it: stop where we are
                     locked = None
 
+            if got and focus_fit:
+                if tracked is not None and "tvec_used" in tracked:
+                    R, _ = cv2.Rodrigues(tracked["rvec"])
+                    focus_d = float((R @ np.array([0, 0, 0.122]) + np.ravel(tracked["tvec_used"]))[2])  # lid centre depth
+                else:
+                    dz = T[2, 2]
+                    focus_d = (0.122 - T[2, 3]) / dz if dz < -0.05 else 2.0  # axis meets can-top height
+                focus_d = min(max(focus_d, 0.05), 3.0)
+                lens = int(round(min(max(focus_fit["a"] + focus_fit["b"] / focus_d, 0), 255)))
+                if abs(lens - lens_now) >= 3 and time.monotonic() - lens_sent_t > 0.2:
+                    ctl = dai.CameraControl(); ctl.setManualFocus(lens); q_ctl.send(ctl)
+                    lens_now, lens_sent_t = lens, time.monotonic()
+
             if vis_frame is None or not got:
                 k = cv2.waitKeyEx(5)
             else:
@@ -158,7 +191,7 @@ def main():
                     if "ratio" in c:
                         stereo_ratio(K, depth, c["pp"][0], c["pp"][1], vis)  # cyan dots where depth is read
                         x0, y0, x1, y1 = map(int, c["box"])
-                        text(vis, "stereo/pnp %.3f  running %.3f" % (c["ratio"], c["ratio_med"]),
+                        text(vis, "stereo/pnp %.3f  running %.3f  -> %.3f m" % (c["ratio"], c["ratio_med"], c["stereo_dist"]),
                              (x0, min(y1 + 44, H - 40)), 0.6, (255, 255, 0), 2)
                 cv2.drawMarker(vis, (int(K[0, 2]), int(K[1, 2])), (255, 255, 255), cv2.MARKER_CROSS, 30, 1)
                 if tracked is not None:
@@ -166,13 +199,15 @@ def main():
                     cv2.rectangle(vis, (x0 - 4, y0 - 4), (x1 + 4, y1 + 4), (255, 0, 255), 2)
                     if "base_xyz" in tracked:
                         bx, by, bz = tracked["base_xyz"]
-                        text(vis, "rig x %.2f y %.2f z %+.3f m  (range %.2f)" % (bx, by, bz, math.hypot(bx, by)),
+                        text(vis, "rig x %.2f y %.2f z %+.3f m  (range %.2f%s)" % (
+                            bx, by, bz, math.hypot(bx, by), ", stereo-scaled" if "ratio" in tracked else ""),
                              (x0, min(y1 + 22, H - 40)), 0.6, (255, 0, 255), 2)
                 q = head.joints()
                 nn_fps = (len(nn_times) - 1) / (nn_times[-1] - nn_times[0]) if len(nn_times) > 1 else 0.0
                 tl = head.load.get("tilt", 0)
-                hud = "%s  pan %+.1f  tilt %+.1f (load %d%%)  nn %.1f fps  latency %.0f ms%s" % (
+                hud = "%s  pan %+.1f  tilt %+.1f (load %d%%)  %s  nn %.1f fps  latency %.0f ms%s" % (
                     "TRACKING" if tracking else "HOLDING", math.degrees(q["pan"]), math.degrees(q["tilt"]), abs(tl) // 10,
+                    ("focus %.2f m (lens %d)" % (focus_d, lens_now)) if focus_fit and focus_d else "lens %d" % lens_now,
                     nn_fps, lat, "  [%s]" % head.error if head.error else "")
                 if abs(tl) > 500:
                     text(vis, "TILT LOAD %d%%: against the stop? jog up" % (abs(tl) // 10), (10, H - 44), 0.8, (0, 0, 255), 2)
@@ -187,7 +222,7 @@ def main():
                     cv2.imwrite(str(save / f"{stem}.jpg"), vis_frame, [cv2.IMWRITE_JPEG_QUALITY, 95])
                     cv2.imwrite(str(save / f"{stem}_det.jpg"), vis, [cv2.IMWRITE_JPEG_QUALITY, 85])
                     (save / f"{stem}.json").write_text(json.dumps(
-                        {"blob": a.blob, "joints_at_capture": q_cap, "cans": cans}, default=to_json))
+                        {"blob": a.blob, "joints_at_capture": q_cap, "lens": lens_now, "focus_m": focus_d, "cans": cans}, default=to_json))
                     if a.depth and depth is not None:
                         np.save(save / f"{stem}_depth.npy", depth)
                     print("saved", stem, ["%.3f" % c["ratio"] for c in cans if "ratio" in c])

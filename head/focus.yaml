@@ -1,0 +1,48 @@
+# lens position vs focus distance for the OAK-D colour camera (detector/focus_cal.py)
+# lens = a + b / distance_m, clamped to 0-255
+fit:
+  a: 125.06771995137298
+  b: 5.2373745335151005
+  rms: 2.3701050487889046
+  near_limit_m: 0.040308494021308774
+samples:
+- dist: 1.993
+  lens: 130
+  contrast: 136.73
+  src: stereo
+  tilt: -8.0
+- dist: 1.993
+  lens: 130
+  contrast: 130.2
+  src: stereo
+  tilt: -12.0
+- dist: 0.881
+  lens: 130
+  contrast: 88.89
+  src: ray
+  tilt: -18.0
+- dist: 0.613
+  lens: 128
+  contrast: 46.26
+  src: stereo
+  tilt: -25.0
+- dist: 0.431
+  lens: 138
+  contrast: 50.78
+  src: stereo
+  tilt: -35.0
+- dist: 0.313
+  lens: 142
+  contrast: 122.46
+  src: stereo
+  tilt: -50.0
+- dist: 0.228
+  lens: 148
+  contrast: 40.69
+  src: stereo
+  tilt: -70.0
+- dist: 0.188
+  lens: 154
+  contrast: 53.31
+  src: stereo
+  tilt: -90.0
