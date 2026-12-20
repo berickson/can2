@@ -25,7 +25,7 @@ DEG_PER_TICK = 360 / 4096
 
 def main():
     c = yaml.safe_load(CAL.read_text())
-    ids = {n: j["id"] for n, j in c["joints"].items()}
+    ids = {n: c["joints"][n]["id"] for n in ("pan", "tilt")}  # others (turntable) are not hand-calibrated
     link = HostLink(c.get("port", "/dev/ttyUSB0"))
     time.sleep(0.1)
     link.serial.reset_input_buffer()
@@ -69,7 +69,7 @@ def main():
     header = "".join(l + "\n" for l in CAL.read_text().splitlines() if l.startswith("#"))
     body = yaml.safe_dump({k: c[k] for k in ("port", "calibrated")}, sort_keys=False)
     body += "joints:\n" + "".join(
-        f"  {n}: {{id: {j['id']}, sign: {j['sign']}, zero_tick: {j['zero_tick']}, min_deg: {j['min_deg']}, max_deg: {j['max_deg']}}}\n"
+        "  %s: {%s}\n" % (n, ", ".join(f"{k}: {str(v).lower() if isinstance(v, bool) else v}" for k, v in j.items()))
         for n, j in c["joints"].items())
     CAL.write_text(header + body)
     print(f"pan:  sign {c['joints']['pan']['sign']:+d}, zero {zero['pan']}  (you turned it {abs(d_pan) * DEG_PER_TICK:.0f} deg)")

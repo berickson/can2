@@ -4,7 +4,11 @@
     ~/can_data/.venv/bin/python detector/label_capture.py unwrap NAME   # -> ~/can_data/textures/label_real/NAME.png
     ~/can_data/.venv/bin/python detector/label_capture.py selftest      # synthetic check of the unwrap
 
-record: stand the can on the bench about 25-40 cm from the camera, side on (tilt about -20 to -40 deg). Press r and
+record with the turntable (servo ID 13 on the head's bus, optional joint in head/calibration.yaml): put the can
+on the platter, press s. It steps 5 deg at a time over ~350 deg and saves one settled frame per stop, with the
+servo's angle; unwrap then uses those angles directly (the image correlation only checks the direction).
+
+record by hand: stand the can on the bench about 25-40 cm from the camera, side on (tilt about -20 to -40 deg). Press r and
 turn the can slowly in place by its LID with your fingertips, one and a half turns, keeping your hand off the label
 as much as you can. Press r again to stop, q to quit. Frames, the detector box and the head angles at capture go
 to ~/can_data/real/labels/NAME/. The head doesn't move (torque holds it where it is); aim it with track_can first.
@@ -126,8 +130,9 @@ def shift_cols(a, b, va, vb):
     return dx, resp
 
 
-def unwrap(frames, min_resp=0.03):
-    """frames: list of (img, K, T, axis_xy). Returns texture (TH, TW, 3) uint8 and info."""
+def unwrap(frames, min_resp=0.03, known=None):
+    """frames: list of (img, K, T, axis_xy). known: turntable angles (rad) per frame, if the can was turned by
+    the servo; then those are used and the image correlation only decides the direction. Returns texture and info."""
     strips = [surface_strip(img, K, T, ax) for img, K, T, ax in frames]
     n_cols = strips[0][0].shape[1]
     step = 2 * WIN / (n_cols - 1)
@@ -159,6 +164,13 @@ def unwrap(frames, min_resp=0.03):
             m2, _ = turn(k - 2, k)
             if m2 is not None:
                 inc[k] = m2 - inc[k - 1]
+    if known is not None:
+        kinc = np.diff(np.asarray(known, float), prepend=known[0])
+        ok = np.isfinite(inc) & (np.abs(kinc) > 1e-4)
+        agree = float(np.sum(inc[ok] * kinc[ok]))
+        sgn = 1.0 if agree >= 0 else -1.0
+        inc = sgn * kinc
+        meas_err = float(np.degrees(np.nanmedian(np.abs(np.abs(np.where(ok, inc, np.nan)) - np.abs(kinc))))) if ok.any() else None
     n_filled = int(np.isnan(inc).sum())
     if n_filled:
         inc[np.isnan(inc)] = np.nanmedian(inc[1:]) if np.isfinite(inc[1:]).any() else 0.0
@@ -166,7 +178,7 @@ def unwrap(frames, min_resp=0.03):
     # loop closure: the frame about one turn after frame 0 should be exactly one turn plus its measured offset
     closed = None
     total = phis[-1]
-    if abs(total) > 2 * math.pi + WIN:
+    if known is None and abs(total) > 2 * math.pi + WIN:
         sgn = 1 if total > 0 else -1
         j0 = int(np.argmin(np.abs(phis - sgn * 2 * math.pi)))
         best = None
@@ -209,7 +221,8 @@ def unwrap(frames, min_resp=0.03):
             tex[:, c] = (wl * tex[:, left % TW].astype(float) + (1 - wl) * tex[:, right % TW]).astype(np.uint8)
     info = dict(frames=n, turn_deg=float(math.degrees(phis[-1])), closure=closed, coverage=float(covered.mean()),
                 median_samples=float(np.median([len(st) for st in stacks])), gaps_filled=n_filled,
-                resp_median=float(np.median(resps)) if resps else 0.0)
+                resp_median=float(np.median(resps)) if resps else 0.0,
+                turntable=None if known is None else dict(direction=int(sgn)))
     return tex, info
 
 
@@ -307,6 +320,9 @@ def record(name):
         except Exception:  # noqa: BLE001
             fit = None
         frames, rec, n, lens_now = {}, False, 0, 129
+        has_tt = "turntable" in head.ids
+        scan, scan_i, settled_at = None, 0, None
+        step = math.radians(5)
         win = "label capture: r record/stop, q quit"
         cv2.namedWindow(win, cv2.WINDOW_NORMAL); cv2.resizeWindow(win, W, H)
         while True:
@@ -335,19 +351,44 @@ def record(name):
                         lens = int(round(min(max(fit["a"] + fit["b"] / dist, 0), 255)))
                         if abs(lens - lens_now) >= 3:
                             ctl = dai.CameraControl(); ctl.setManualFocus(lens); q_ctl.send(ctl); lens_now = lens
-                    if rec and ax is not None:
+                    save_now = rec and ax is not None
+                    if scan is not None and ax is not None:
+                        # turntable scan: move, wait until settled, take one frame captured after settling
+                        tt = head.joints().get("turntable", 0.0)
+                        if abs(tt - scan[scan_i]) < math.radians(0.5):
+                            settled_at = settled_at or time.monotonic()
+                        else:
+                            settled_at = None
+                        save_now = settled_at is not None and t_cap > settled_at + 0.3
+                    if save_now:
                         cv2.imwrite(str(d / f"{n:04d}.jpg"), img, [cv2.IMWRITE_JPEG_QUALITY, 95])
-                        (d / f"{n:04d}.json").write_text(json.dumps(dict(
-                            box=c["box"], joints=q, K=K.tolist(), T=T.tolist(), axis=[float(v) for v in ax])))
+                        meta = dict(box=c["box"], joints=q, K=K.tolist(), T=T.tolist(), axis=[float(v) for v in ax])
+                        if scan is not None:
+                            meta["turn"] = float(q.get("turntable", 0.0))
+                        (d / f"{n:04d}.json").write_text(json.dumps(meta))
                         n += 1
-                text(vis, ("RECORDING %d frames - turn the can by its lid" % n) if rec else
-                     "r: start recording (%d saved)   q: quit" % n, (10, 30), 0.8, (0, 0, 255) if rec else (0, 255, 255), 2)
+                        if scan is not None:
+                            scan_i += 1
+                            settled_at = None
+                            if scan_i >= len(scan):
+                                scan = None
+                                print(f"scan done: {n} frames")
+                            else:
+                                head.set_target(turntable=scan[scan_i])
+                msg = ("TURNTABLE SCAN %d/%d" % (scan_i, len(scan))) if scan is not None else (
+                    ("RECORDING %d frames - turn the can by its lid" % n) if rec else
+                    "r: record by hand   %sq: quit   (%d saved)" % ("s: turntable scan   " if has_tt else "", n))
+                text(vis, msg, (10, 30), 0.8, (0, 0, 255) if (rec or scan is not None) else (0, 255, 255), 2)
                 cv2.imshow(win, vis)
             k = cv2.waitKey(5) & 0xFF
             if k == ord("q") or cv2.getWindowProperty(win, cv2.WND_PROP_VISIBLE) < 1:
                 break
             if k == ord("r"):
                 rec = not rec
+            if k == ord("s") and has_tt and scan is None:
+                scan = list(np.arange(-math.radians(175), math.radians(175) + 1e-6, step))  # 71 stops, ~350 deg
+                scan_i, settled_at = 0, None
+                head.set_target(turntable=scan[0])
     cv2.destroyAllWindows()
     print(f"saved {n} frames to {d}")
 
@@ -359,15 +400,18 @@ def unwrap_saved(name):
         sys.exit(f"only {len(files)} frames in {d}")
     frames = []
     axes = []
+    turns = []
     for f in files:
         j = json.loads(f.read_text())
         axes.append(j["axis"])
+        turns.append(j.get("turn"))
         frames.append([cv2.imread(str(f.with_suffix(".jpg"))), np.array(j["K"]), np.array(j["T"]), None])
     # the can turns in place: a robust common axis beats noisy per-frame boxes (fingers change the box)
     ax = np.median(np.array(axes), 0)
     for fr in frames:
         fr[3] = ax
-    tex, info = unwrap([tuple(f) for f in frames])
+    known = np.array(turns, float) if all(t is not None for t in turns) else None
+    tex, info = unwrap([tuple(f) for f in frames], known=known)
     OUT.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(OUT / f"{name}.png"), tex)
     print("info", info)

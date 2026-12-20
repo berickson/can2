@@ -2,9 +2,11 @@
 # Overwritten by head/calibrate.py. Until calibrated: true, head.py refuses to turn torque on.
 # ticks: 0-4095 per turn. angle = sign * (ticks - zero_tick) / (4096 / 2pi)
 # zero = camera level and facing forward (+X). pan positive = left (CCW from above); tilt positive = nose up.
+# turntable (label scanning, optional: used only if it answers). Its sign doesn't matter: label_capture checks it.
 # min_deg / max_deg: goals are clamped here. Hard stops: pan +-160, tilt -92.3/+46.8 (tilt -90 leaves 2.3 deg).
 port: /dev/ttyUSB0
 calibrated: true
 joints:
   pan: {id: 11, sign: -1, zero_tick: 2075, min_deg: -90, max_deg: 90}
   tilt: {id: 12, sign: 1, zero_tick: 2051, min_deg: -90, max_deg: 30}
+  turntable: {id: 13, sign: 1, zero_tick: 2048, min_deg: -179, max_deg: 179, optional: true}

@@ -137,6 +137,9 @@ class Head:
         _, states = self.link.command(0, torque=False, goals={i: 0 for i in self.ids.values()})
         pos = {s["id"]: s["pos"] for s in states if s["ok"]}
         missing = [n for n, i in self.ids.items() if i not in pos]
+        for n in [n for n in missing if self.cal[n].get("optional")]:  # e.g. the turntable: use it if present
+            del self.ids[n], self.cal[n], self.offset[n]
+            missing.remove(n)
         if missing:
             raise RuntimeError(f"no reply from {missing} (ids {[self.ids[n] for n in missing]}); servo power on?")
         q = {n: self.to_rad(n, pos[i]) for n, i in self.ids.items()}
