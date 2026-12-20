@@ -89,7 +89,8 @@ def pose_from_pnp(K, kps, conf=None, min_conf=0.3):
 
 
 # Can outline as (z, radius) rings: bottom ring, top of body, neck, lid rim.
-OUTLINE_RINGS = [(Z_RING, R_BODY), (0.104, R_BODY), (0.116, 0.0285), (CAN_H, R_LID)]
+OUTLINE_RINGS = [(0.0, 0.025), (Z_RING, R_BODY),  # floor ring: the base's standing ring (gen_cans metal_profile)
+                 (0.104, R_BODY), (0.116, 0.0285), (CAN_H, R_LID)]
 
 
 def can_outline(K, rvec, tvec, n=48):
@@ -102,7 +103,7 @@ def can_outline(K, rvec, tvec, n=48):
     d = np.array([cam[0], cam[1]]) / (np.hypot(cam[0], cam[1]) + 1e-9)
     for sgn in (1, -1):  # silhouette: body edge points perpendicular to the view direction
         px, py = -sgn * d[1] * R_BODY, sgn * d[0] * R_BODY
-        lines.append(np.array([[px, py, Z_RING], [px, py, 0.104], [px * 0.0285 / R_BODY, py * 0.0285 / R_BODY, 0.116],
+        lines.append(np.array([[px * 0.025 / R_BODY, py * 0.025 / R_BODY, 0.0], [px, py, Z_RING], [px, py, 0.104], [px * 0.0285 / R_BODY, py * 0.0285 / R_BODY, 0.116],
                                [px * R_LID / R_BODY, py * R_LID / R_BODY, CAN_H]]))
     return [cv2.projectPoints(l, rvec, tvec, K, None)[0].reshape(-1, 2) for l in lines]
 

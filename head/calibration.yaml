@@ -4,7 +4,7 @@
 # zero = camera level and facing forward (+X). pan positive = left (CCW from above); tilt positive = nose up.
 # min_deg / max_deg: goals are clamped here. Rig limits are tighter than the hard stops (pan +-160, tilt -92/+47).
 port: /dev/ttyUSB0
-calibrated: false
+calibrated: true
 joints:
-  pan:  {id: 11, sign: 1, zero_tick: 2048, min_deg: -90, max_deg: 90}
-  tilt: {id: 12, sign: 1, zero_tick: 2048, min_deg: -60, max_deg: 30}
+  pan: {id: 11, sign: -1, zero_tick: 2075, min_deg: -90, max_deg: 90}
+  tilt: {id: 12, sign: 1, zero_tick: 2051, min_deg: -60, max_deg: 30}
