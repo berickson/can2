@@ -1,0 +1,96 @@
+<?xml version="1.0"?>
+<!--
+  red-crash pan-tilt head with the original OAK-D, standing on the bench rig (a 225 x 125 x 95 mm box).
+
+  Joint origins and axes are from docs/pan-tilt-design.md, "For the URDF" (CAD v3):
+    pan  at (0, 0, 67 mm) above the base plate top, axis +Z, positive = turn left (CCW from above)
+    tilt at (0, 0, 107.2 mm) above the base plate top, axis -Y, positive = nose up
+    base plate 4 mm thick (camera top 189.7 mm above the plate top, 193.7 mm above its bottom)
+  At pan = tilt = 0 the camera looks along +X.
+
+  ESTIMATES (rough, a few mm):
+    - RGB optical centre: front face of the camera (x +16 mm from the tilt axis, design doc), on the centre line,
+      z +68 mm (camera top is +82.5 mm above the tilt axis; lens centre taken ~14 mm below it). Check against the
+      Luxonis model in the .sc file.
+    - Rig: the plate stands on the box top (95 mm), pan axis ~25 mm in from the middle of the box's 125 mm end,
+      camera facing away from the box.
+
+  On red-crash, replace base_footprint -> head_base (the head_mount joint) with the deck mount: deck 84 mm.
+  Joint names "pan" and "tilt" match head/calibration.yaml.
+-->
+<robot name="red_crash_head_rig">
+
+  <material name="cardboard"><color rgba="0.72 0.58 0.40 1"/></material>
+  <material name="pla"><color rgba="0.15 0.15 0.15 1"/></material>
+  <material name="oak"><color rgba="0.6 0.6 0.62 1"/></material>
+
+  <!-- the surface the box stands on (desk or floor), directly below the pan axis -->
+  <link name="base_footprint"/>
+
+  <link name="rig_box">
+    <visual>
+      <origin xyz="-0.0875 0 0.0475"/>
+      <geometry><box size="0.225 0.125 0.095"/></geometry>
+      <material name="cardboard"/>
+    </visual>
+  </link>
+  <joint name="rig_box_joint" type="fixed">
+    <parent link="base_footprint"/><child link="rig_box"/>
+  </joint>
+
+  <!-- bottom of the pan-tilt base plate, on the pan axis -->
+  <link name="head_base">
+    <visual>
+      <origin xyz="0 0 0.033"/>
+      <geometry><box size="0.050 0.0685 0.066"/></geometry>
+      <material name="pla"/>
+    </visual>
+  </link>
+  <joint name="head_mount" type="fixed">
+    <parent link="base_footprint"/><child link="head_base"/>
+    <origin xyz="0 0 0.095"/>
+  </joint>
+
+  <link name="pan_link">
+    <visual>
+      <origin xyz="0 0 0.02"/>
+      <geometry><box size="0.04 0.038 0.04"/></geometry>
+      <material name="pla"/>
+    </visual>
+  </link>
+  <joint name="pan" type="revolute">
+    <parent link="head_base"/><child link="pan_link"/>
+    <origin xyz="0 0 0.071"/>  <!-- 4 mm plate + 67 mm -->
+    <axis xyz="0 0 1"/>
+    <limit lower="-2.705" upper="2.705" effort="2.0" velocity="5.0"/>  <!-- software limit +-155 deg -->
+  </joint>
+
+  <link name="tilt_link">
+    <visual>
+      <origin xyz="0 0 0.068"/>
+      <geometry><box size="0.033 0.110 0.0545"/></geometry>
+      <material name="oak"/>
+    </visual>
+  </link>
+  <joint name="tilt" type="revolute">
+    <parent link="pan_link"/><child link="tilt_link"/>
+    <origin xyz="0 0 0.0402"/>  <!-- 107.2 - 67 mm -->
+    <axis xyz="0 -1 0"/>
+    <limit lower="-1.484" upper="0.698" effort="2.0" velocity="5.0"/>  <!-- software limits -85 / +40 deg -->
+  </joint>
+
+  <!-- RGB camera, ROS body convention (x forward, y left, z up) -->
+  <link name="camera_color_frame"/>
+  <joint name="camera_color_joint" type="fixed">
+    <parent link="tilt_link"/><child link="camera_color_frame"/>
+    <origin xyz="0.016 0 0.068"/>
+  </joint>
+
+  <!-- optical convention (z forward, x right, y down): what K and PnP use -->
+  <link name="camera_color_optical_frame"/>
+  <joint name="camera_color_optical_joint" type="fixed">
+    <parent link="camera_color_frame"/><child link="camera_color_optical_frame"/>
+    <origin rpy="-1.5707963 0 -1.5707963"/>
+  </joint>
+
+</robot>

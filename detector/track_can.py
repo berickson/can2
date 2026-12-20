@@ -1,0 +1,184 @@
+"""Point the pan-tilt head at a can: detector on the OAK-D, head over nerd-servo-buddy, TF from the URDF.
+
+    ~/can_data/.venv/bin/python detector/track_can.py [--blob path.blob] [--max-speed 60]
+
+Needs head/calibration.yaml calibrated (head/calibrate.py). Starts HOLDING where the head is; nothing moves until
+you press a key.
+
+Each detection is turned into absolute pan/tilt angles using the head pose at the frame's CAPTURE time (from the
+servo readback history), so the ~140 ms network latency doesn't make it overshoot or hunt. The PnP can pose goes
+through the URDF to base_footprint (the surface the rig stands on): a can standing on that surface should read
+z ~ 0, which checks the URDF heights and the calibration together.
+
+Keys: t track on/off | space stop here | c centre (pan 0, tilt -20) | arrows jog 5 deg
+      q quit | s save | k keypoint ids | o outline | w weak boxes | h help
+"""
+import argparse
+import json
+import math
+import sys
+import time
+from collections import deque
+from pathlib import Path
+
+import cv2
+import depthai as dai
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "head"))
+from can_geometry import can_outline, pnp_pose  # noqa: E402
+from head import Head, Kinematics  # noqa: E402
+from live_oak import draw, text, to_json  # noqa: E402
+from live_oak_nn import DEFAULT_BLOB, H, W, decode, make_pipeline  # noqa: E402
+
+HELP = ["t track on/off   space stop   c centre   arrows jog 5 deg",
+        "q quit   s save   k keypoint ids   o outline   w weak boxes   h hide help"]
+KEY_LEFT, KEY_UP, KEY_RIGHT, KEY_DOWN = 65361, 65362, 65363, 65364  # cv2.waitKeyEx codes on Linux/GTK
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--blob", default=str(DEFAULT_BLOB))
+    ap.add_argument("--fps", type=float, default=15)
+    ap.add_argument("--conf", type=float, default=0.3)
+    ap.add_argument("--min-conf", type=float, default=0.6)
+    ap.add_argument("--focus", type=int, default=129)
+    ap.add_argument("--max-speed", type=float, default=60, help="deg/s")
+    ap.add_argument("--deadband", type=float, default=1.0, help="deg; smaller aim errors are ignored")
+    ap.add_argument("--lost", type=float, default=1.5, help="s without the can before it stops and holds")
+    ap.add_argument("--save-dir", default=str(Path.home() / "can_data/real/track"))
+    a = ap.parse_args()
+    save = Path(a.save_dir); save.mkdir(parents=True, exist_ok=True)
+    kin = Kinematics()
+
+    with Head(max_speed=math.radians(a.max_speed)) as head, \
+            dai.Device(make_pipeline(a.blob, a.fps, 2, a.focus)) as dev:
+        K = np.array(dev.readCalibration().getCameraIntrinsics(dai.CameraBoardSocket.CAM_A, W, H))
+        Kinv = np.linalg.inv(K)
+        q_isp = dev.getOutputQueue("isp", maxSize=8, blocking=False)
+        q_nn = dev.getOutputQueue("nn", maxSize=4, blocking=False)
+        frames, nn_times, lat = {}, deque(maxlen=30), 0.0
+        show_ids, show_outline, show_weak, show_help = False, True, True, True
+        tracking, last_seen, locked = False, 0.0, None  # locked: base-frame aim direction of the tracked can
+        cans, vis_frame, tracked = [], None, None
+        win = "track can"
+        cv2.namedWindow(win, cv2.WINDOW_NORMAL); cv2.resizeWindow(win, W, H)
+        while True:
+            for m in q_isp.tryGetAll():
+                frames[m.getSequenceNum()] = m
+            got = False
+            for m in q_nn.tryGetAll():
+                seq = m.getSequenceNum()
+                cans = decode(np.array(m.getFirstLayerFp16(), np.float32).reshape(30, -1), a.conf)
+                t_cap = m.getTimestamp().total_seconds()  # depthai syncs this to the host's monotonic clock
+                nn_times.append(time.monotonic())
+                lat = (time.monotonic() - t_cap) * 1000
+                if seq in frames:
+                    vis_frame = frames[seq].getCvFrame()
+                got = True
+                for s in [s for s in frames if s <= seq]:
+                    del frames[s]
+            if len(frames) > 30:
+                for s in sorted(frames)[:-30]:
+                    del frames[s]
+
+            if got:
+                q_cap = head.joints_at(t_cap)
+                T = kin.fk(q_cap)
+                tracked = None
+                for c in cans:
+                    c["weak"] = c["conf"] < a.min_conf
+                    if c["weak"]:
+                        continue
+                    x0, y0, x1, y1 = c["box"]
+                    d = T[:3, :3] @ (Kinv @ np.array([(x0 + x1) / 2, (y0 + y1) / 2, 1.0]))
+                    c["dir"] = d / np.linalg.norm(d)
+                    if c["pose"] == "standing":
+                        pp = pnp_pose(K, np.array(c["keypoints"]), np.array(c["kconf"]))
+                        if pp is not None:
+                            c["pnp_dist"], c["pnp_err"] = float(np.linalg.norm(pp[1])), float(pp[2])
+                            c["outline"] = can_outline(K, pp[0], pp[1])
+                            c["base_xyz"] = (T @ np.append(pp[1].ravel(), 1.0))[:3].tolist()
+                strong = [c for c in cans if not c["weak"]]
+                if strong:
+                    # keep the can we were on (nearest in direction); otherwise take the most confident
+                    tracked = (max(strong, key=lambda c: float(c["dir"] @ locked)) if locked is not None
+                               else max(strong, key=lambda c: c["conf"]))
+                    if locked is not None and float(tracked["dir"] @ locked) < math.cos(math.radians(15)):
+                        tracked = max(strong, key=lambda c: c["conf"])
+                    locked, last_seen = tracked["dir"], time.monotonic()
+                    if tracking:
+                        pan_t, tilt_t = Kinematics.aim(tracked["dir"])
+                        tq = head.get_target()
+                        if max(abs(pan_t - tq["pan"]), abs(tilt_t - tq["tilt"])) > math.radians(a.deadband):
+                            head.set_target(pan=pan_t, tilt=tilt_t)
+                elif tracking and time.monotonic() - last_seen > a.lost:
+                    head.set_target(**head.joints())  # lost it: stop where we are
+                    locked = None
+
+            if vis_frame is None or not got:
+                k = cv2.waitKeyEx(5)
+            else:
+                strong = [c for c in cans if not c.get("weak")]
+                vis = vis_frame.copy()
+                if show_weak:
+                    for c in cans:
+                        if c.get("weak"):
+                            x0, y0, x1, y1 = map(int, c["box"])
+                            cv2.rectangle(vis, (x0, y0), (x1, y1), (150, 150, 150), 1)
+                            text(vis, "weak %.2f" % c["conf"], (max(x0, 0), max(y0 - 6, 14)), 0.5, (190, 190, 190))
+                draw(vis, strong, K, show_ids, show_outline)
+                cv2.drawMarker(vis, (int(K[0, 2]), int(K[1, 2])), (255, 255, 255), cv2.MARKER_CROSS, 30, 1)
+                if tracked is not None:
+                    x0, y0, x1, y1 = map(int, tracked["box"])
+                    cv2.rectangle(vis, (x0 - 4, y0 - 4), (x1 + 4, y1 + 4), (255, 0, 255), 2)
+                    if "base_xyz" in tracked:
+                        bx, by, bz = tracked["base_xyz"]
+                        text(vis, "rig x %.2f y %.2f z %+.3f m  (range %.2f)" % (bx, by, bz, math.hypot(bx, by)),
+                             (x0, min(y1 + 22, H - 40)), 0.6, (255, 0, 255), 2)
+                q = head.joints()
+                nn_fps = (len(nn_times) - 1) / (nn_times[-1] - nn_times[0]) if len(nn_times) > 1 else 0.0
+                hud = "%s  pan %+.1f  tilt %+.1f  nn %.1f fps  latency %.0f ms%s" % (
+                    "TRACKING" if tracking else "HOLDING", math.degrees(q["pan"]), math.degrees(q["tilt"]),
+                    nn_fps, lat, "  [%s]" % head.error if head.error else "")
+                text(vis, hud, (10, H - 12), 0.7, (0, 255, 0) if tracking else (0, 255, 255), 2)
+                if show_help:
+                    for hi, t in enumerate(HELP):
+                        text(vis, t, (10, 24 + 22 * hi), 0.6, (255, 255, 255))
+                cv2.imshow(win, vis)
+                k = cv2.waitKeyEx(1)
+                if k == ord("s"):
+                    stem = time.strftime("%Y%m%d_%H%M%S")
+                    cv2.imwrite(str(save / f"{stem}.jpg"), vis_frame, [cv2.IMWRITE_JPEG_QUALITY, 95])
+                    cv2.imwrite(str(save / f"{stem}_det.jpg"), vis, [cv2.IMWRITE_JPEG_QUALITY, 85])
+                    (save / f"{stem}.json").write_text(json.dumps(
+                        {"blob": a.blob, "joints_at_capture": q_cap, "cans": cans}, default=to_json))
+                    print("saved", stem)
+
+            if k == ord("q") or cv2.getWindowProperty(win, cv2.WND_PROP_VISIBLE) < 1:
+                break
+            if k == ord("t"):
+                tracking = not tracking
+                if not tracking:
+                    head.set_target(**head.joints())
+            elif k == ord(" "):
+                tracking = False
+                head.set_target(**head.joints())
+            elif k == ord("c"):
+                tracking = False
+                head.set_target(pan=0.0, tilt=math.radians(-20))
+            elif k in (KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN):
+                tracking = False
+                tq = head.get_target()
+                step = math.radians(5)
+                head.set_target(pan=tq["pan"] + step * ((k == KEY_LEFT) - (k == KEY_RIGHT)),
+                                tilt=tq["tilt"] + step * ((k == KEY_UP) - (k == KEY_DOWN)))
+            show_ids ^= k == ord("k"); show_outline ^= k == ord("o")
+            show_weak ^= k == ord("w"); show_help ^= k == ord("h")
+    cv2.destroyAllWindows()
+    print("stopped commanding; the failsafe holds the head. `python head/host_link.py /dev/ttyUSB0 release` frees it")
+
+
+if __name__ == "__main__":
+    main()
