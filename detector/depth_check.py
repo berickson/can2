@@ -37,7 +37,7 @@ def add_stereo(p):
     st.setLeftRightCheck(True)
     st.setExtendedDisparity(True)  # min depth ~0.2 m at 400p
     st.setDepthAlign(dai.CameraBoardSocket.CAM_A)
-    st.setOutputSize(W, H)
+    st.setOutputSize(W // 2, H // 2)  # 640x360: at 1280x720 the network drops from 15 to ~10.6 fps
     left.out.link(st.left); right.out.link(st.right)
     x = p.create(dai.node.XLinkOut); x.setStreamName("depth"); st.depth.link(x.input)
 
@@ -49,15 +49,17 @@ def stereo_ratio(K, depth, rvec, tvec, img=None):
     uv = (K @ Pc.T).T
     uv = uv[:, :2] / uv[:, 2:]
     ratios = []
+    f = depth.shape[1] / W  # depth map is smaller than the RGB frame, same field of view
+    dh, dw = depth.shape
     for (u, v), z in zip(uv, Pc[:, 2]):
-        u, v = int(round(u)), int(round(v))
-        if 3 <= u < W - 3 and 3 <= v < H - 3:
-            patch = depth[v - 3:v + 4, u - 3:u + 4].astype(float)
+        du, dv = int(round(u * f)), int(round(v * f))
+        if 2 <= du < dw - 2 and 2 <= dv < dh - 2:
+            patch = depth[dv - 2:dv + 3, du - 2:du + 3].astype(float)
             patch = patch[patch > 0]
-            if len(patch) > 20:
+            if len(patch) > 12:
                 ratios.append(np.median(patch) / 1000 / z)
                 if img is not None:
-                    cv2.circle(img, (u, v), 3, (255, 255, 0), -1)
+                    cv2.circle(img, (int(round(u)), int(round(v))), 3, (255, 255, 0), -1)
     return float(np.median(ratios)) if len(ratios) >= 6 else None
 
 
