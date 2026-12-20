@@ -21,7 +21,8 @@ R_BODY, R_LID, Z_RING, CAN_H = 0.033, 0.027, 0.009, 0.122
 
 MODEL_PTS = np.array(
     [[R_BODY, 0, Z_RING], [0, R_BODY, Z_RING], [-R_BODY, 0, Z_RING], [0, -R_BODY, Z_RING],
-     [R_LID, 0, CAN_H], [0, R_LID, CAN_H], [-R_LID, 0, CAN_H], [0, -R_LID, CAN_H]], np.float64)
+     [R_LID, 0, CAN_H], [0, R_LID, CAN_H], [-R_LID, 0, CAN_H], [0, -R_LID, CAN_H],
+     [0, 0, CAN_H]], np.float64)  # 8: lid centre (9-keypoint models, v3 on); 8-keypoint models use rows 0-7
 # Model frame: x = d (horizontal, toward the camera), z = up, so "right" = cross(z, d) = +y,
 # matching the front, right, back, left order in gen_cans.py.
 
@@ -68,9 +69,11 @@ def floor_from_rays(K, R_cv, cam_t, kps, conf=None, min_conf=0.3):
 
 def pnp_pose(K, kps, conf=None, min_conf=0.3):
     """Full can pose from the rim keypoints: (rvec, tvec, rms reprojection error in px), or None.
-    tvec is the floor center in the camera frame (x right, y down, z forward)."""
+    tvec is the floor center in the camera frame (x right, y down, z forward).
+    kps: (8, 2) or (9, 2); the lid centre (point 8) is used when the model has it and it is confident."""
     kps = np.asarray(kps, np.float64)
-    idx = [i for i in range(8) if conf is None or conf[i] >= min_conf]
+    n = min(len(kps), len(MODEL_PTS))
+    idx = [i for i in range(n) if conf is None or conf[i] >= min_conf]
     if len(idx) < 5:
         return None
     ok, rvec, tvec = cv2.solvePnP(MODEL_PTS[idx], kps[idx], K, None, flags=cv2.SOLVEPNP_SQPNP)

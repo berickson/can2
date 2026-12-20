@@ -41,3 +41,28 @@ def random_sweep_blur(img, p=0.5, max_len=48.0, min_len=2.0):
     else:
         ang = random.uniform(0, 180)  # combined moves, robot driving, handheld
     return motion_blur(img, length, ang)
+
+
+def defocus_blur(img, radius, kind="disk"):
+    """Out-of-focus blur: a uniform disk (a real lens's circle of confusion) or a Gaussian of that sigma."""
+    if radius < 0.5:
+        return img
+    if kind == "gauss":
+        return cv2.GaussianBlur(img, (0, 0), radius, borderType=cv2.BORDER_REFLECT)
+    n = int(math.ceil(radius)) * 2 + 1
+    ss = 8  # pixel coverage of the disk, supersampled 8x8
+    g = (np.arange(n * ss) + 0.5) / ss - n / 2
+    k = ((g[None, :] ** 2 + g[:, None] ** 2) <= radius * radius).astype(np.float32)
+    k = k.reshape(n, ss, n, ss).mean((1, 3))
+    k /= k.sum()
+    return cv2.filter2D(img, -1, k, borderType=cv2.BORDER_REFLECT)
+
+
+def random_defocus(img, p=0.3, max_r=5.0, min_r=0.7):
+    """Training augmentation: with probability p, a disk (70%) or Gaussian (30%) blur, log-uniform radius in
+    training pixels. Up close the OAK-D focuses on the lid, so the can's base and the floor are softer, and the
+    lens is never exactly on; at 640 px a 5 px disk is ~10 px in the 1280x720 frame."""
+    if random.random() >= p:
+        return img
+    r = math.exp(random.uniform(math.log(min_r), math.log(max_r)))
+    return defocus_blur(img, r if random.random() < 0.7 else r * 0.6, "disk" if random.random() < 0.7 else "gauss")

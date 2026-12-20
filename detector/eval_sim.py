@@ -10,6 +10,10 @@ floor-position error of standing (and lying) cans that were detected, for
   roughly how well the robot knows its own camera pose,
 - pnp: PnP from the 8 keypoints (camera frame), placed on the floor with the noisy pose,
 - fused: inverse-variance blend of rays_noisy and pnp (see fuse()).
+
+Also per bin: keypoint pixel error (matched standing cans, GT points with visibility 2, so out-of-frame
+points don't count) and median keypoint confidence; recall over all cans including partial ones; and an
+overhead table by camera pitch. Works with 8- and 9-keypoint models and labels (point 8 = lid centre).
 """
 
 import argparse
@@ -38,7 +42,8 @@ args = ap.parse_args()
 
 from ultralytics import YOLO  # noqa: E402
 
-BINS = [0.0, 0.4, 0.6, 0.8, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0]
+BINS = [0.0, 0.25, 0.4, 0.6, 0.8, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0]
+PITCH_BINS = [0, 30, 45, 60, 75, 91]
 rng = np.random.default_rng(0)
 
 
@@ -94,8 +99,9 @@ for i0 in range(0, len(files), 16):
         tn = t + np.array([0, 0, rng.normal(0, 0.005)])
         boxes = pr.boxes.xyxy.cpu().numpy()
         cls = pr.boxes.cls.cpu().numpy().astype(int)
-        kxy = pr.keypoints.xy.cpu().numpy() if pr.keypoints is not None else np.zeros((0, 8, 2))
-        kcf = pr.keypoints.conf.cpu().numpy() if pr.keypoints is not None and pr.keypoints.conf is not None else np.ones((len(boxes), 8))
+        nk = model.model.kpt_shape[0] if hasattr(model.model, "kpt_shape") else 8
+        kxy = pr.keypoints.xy.cpu().numpy() if pr.keypoints is not None else np.zeros((0, nk, 2))
+        kcf = pr.keypoints.conf.cpu().numpy() if pr.keypoints is not None and pr.keypoints.conf is not None else np.ones((len(boxes), nk))
         used = set()
         gts = rec["cans"]
         for g in gts:
@@ -107,10 +113,22 @@ for i0 in range(0, len(files), 16):
                 v = iou(gb, b)
                 if v > best:
                     best, bj = v, j
-            row = {"dist": g["dist_cam"], "pose": g["pose"], "partial": g["partial"], "vis": g["visible_pixels"], "det": best >= 0.5}
+            pitch = float(np.degrees(np.arcsin(-R[2, 2])))  # camera pitch down
+            row = {"dist": g["dist_cam"], "pose": g["pose"], "partial": g["partial"], "vis": g["visible_pixels"], "det": best >= 0.5,
+                   "pitch": pitch}
             if row["det"]:
                 used.add(bj)
                 row["cls_ok"] = int(cls[bj]) == (0 if g["pose"] == "standing" else 1)
+                if g["pose"] == "standing" and cls[bj] == 0:
+                    gk = np.array(g["keypoints"], float)
+                    n = min(len(gk), kxy.shape[1])
+                    sel = gk[:n, 2] == 2
+                    if sel.any():
+                        e = np.linalg.norm(kxy[bj][:n][sel] - gk[:n][sel, :2], axis=1)
+                        row["kp_err"] = float(np.median(e))
+                        row["kconf"] = float(np.median(kcf[bj][:n][sel]))
+                        if n > 8 and sel[8]:
+                            row["kp8_err"], row["kp8_conf"] = float(e[-1]), float(kcf[bj][8])
                 gt = np.array(g["floor_world"])
                 if g["pose"] == "standing" and cls[bj] == 0:
                     e = floor_from_rays(K, R, t, kxy[bj], kcf[bj])
@@ -137,6 +155,11 @@ for i0 in range(0, len(files), 16):
             n_fp[min(np.searchsorted(BINS, dd) - 1, len(BINS) - 2)] += 1
 
 
+def med(v):
+    v = [x for x in v if x is not None]
+    return float(np.median(v)) if v else None
+
+
 def stats(v):
     v = np.array([x for x in v if x is not None]) * 1000
     if len(v) == 0:
@@ -151,7 +174,7 @@ for b0, b1 in zip(BINS[:-1], BINS[1:]):
     st = [r for r in full if r["pose"] == "standing" and r["det"]]
     ly = [r for r in full if r["pose"] == "lying" and r["det"]]
     table.append({
-        "bin": f"{b0:.1f}-{b1:.1f} m",
+        "bin": f"{b0:g}-{b1:g} m",
         "full_cans": len(full),
         "recall_full": (sum(r["det"] for r in full) / len(full)) if full else None,
         "recall_partial": (sum(r["det"] for r in inb if r["partial"]) / max(1, sum(r["partial"] for r in inb))) if any(r["partial"] for r in inb) else None,
@@ -161,11 +184,24 @@ for b0, b1 in zip(BINS[:-1], BINS[1:]):
         "pnp": stats(r.get("err_pnp") for r in st),
         "fused": stats(r.get("err_fused") for r in st),
         "lying": stats(r.get("err_lying") for r in ly),
+        "recall_all": (sum(r["det"] for r in inb) / len(inb)) if inb else None,
+        "cans_all": len(inb),
+        "kp_err_px": med(r.get("kp_err") for r in inb if r["det"]),
+        "kconf": med(r.get("kconf") for r in inb if r["det"]),
     })
+ptable = []
+for b0, b1 in zip(PITCH_BINS[:-1], PITCH_BINS[1:]):
+    inb = [r for r in rows if b0 <= r["pitch"] < b1]
+    ptable.append({"bin": f"{b0}-{min(b1, 90)} deg", "cans": len(inb),
+                   "recall_all": (sum(r["det"] for r in inb) / len(inb)) if inb else None,
+                   "recall_full": (sum(r["det"] for r in inb if not r["partial"]) / max(1, sum(not r["partial"] for r in inb))) if inb else None,
+                   "kp_err_px": med(r.get("kp_err") for r in inb if r["det"]), "kconf": med(r.get("kconf") for r in inb if r["det"]),
+                   "kp8_err_px": med(r.get("kp8_err") for r in inb if r["det"]),
+                   "pnp_mm": stats(r.get("err_pnp") for r in inb if r["det"] and r["pose"] == "standing")})
 out = Path(args.out)
 out.mkdir(parents=True, exist_ok=True)
 summary = {"model": args.model, "data": str(data), "images": len(files), "imgsz": args.imgsz,
-           "false_positives": int(n_fp.sum()), "false_positives_per_image": float(n_fp.sum() / max(1, len(files))), "bins": table}
+           "false_positives": int(n_fp.sum()), "false_positives_per_image": float(n_fp.sum() / max(1, len(files))), "bins": table, "pitch_bins": ptable}
 (out / "eval.json").write_text(json.dumps(summary, indent=1))
 
 
@@ -175,13 +211,24 @@ def f(x, k="median_mm"):
 
 lines = [f"Model `{Path(args.model).name}` on `{data.name}` ({len(files)} images, imgsz {args.imgsz}). "
          f"False positives: {int(n_fp.sum())} ({n_fp.sum() / max(1, len(files)):.3f}/image).", "",
-         "| distance | full cans | recall full | recall partial | rays, exact pose: median / p90 mm | rays, noisy pose | PnP, noisy pose | fused, noisy pose | lying (exact pose) median mm |",
-         "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+         "| distance | full cans | recall full | recall partial | recall all | kp err px | kp conf | rays, exact pose: median / p90 mm | rays, noisy pose | PnP, noisy pose | fused, noisy pose | lying (exact pose) median mm |",
+         "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+
+
+def g(x, fmt="{:.3f}"):
+    return "-" if x is None else fmt.format(x)
+
+
 for r in table:
     rf = "-" if r["recall_full"] is None else f"{r['recall_full']:.3f}"
     rp = "-" if r["recall_partial"] is None else f"{r['recall_partial']:.3f}"
-    lines.append(f"| {r['bin']} | {r['full_cans']} | {rf} | {rp} | {f(r['rays'])} / {f(r['rays'], 'p90_mm')} | "
+    lines.append(f"| {r['bin']} | {r['full_cans']} | {rf} | {rp} | {g(r['recall_all'])} | {g(r['kp_err_px'], '{:.1f}')} | {g(r['kconf'], '{:.2f}')} | {f(r['rays'])} / {f(r['rays'], 'p90_mm')} | "
                  f"{f(r['rays_noisy'])} / {f(r['rays_noisy'], 'p90_mm')} | {f(r['pnp'])} / {f(r['pnp'], 'p90_mm')} | "
                  f"{f(r['fused'])} / {f(r['fused'], 'p90_mm')} | {f(r['lying'])} |")
+lines += ["", "By camera pitch (down):", "",
+          "| pitch | cans | recall all | recall full | kp err px | kp conf | lid-centre err px | PnP noisy median mm |", "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+for r in ptable:
+    lines.append(f"| {r['bin']} | {r['cans']} | {g(r['recall_all'])} | {g(r['recall_full'])} | {g(r['kp_err_px'], '{:.1f}')} | "
+                 f"{g(r['kconf'], '{:.2f}')} | {g(r['kp8_err_px'], '{:.1f}')} | {f(r['pnp_mm'])} |")
 (out / "eval.md").write_text("\n".join(lines) + "\n")
 print("\n".join(lines))

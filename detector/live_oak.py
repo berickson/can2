@@ -34,6 +34,7 @@ RUNS = Path.home() / "can_data/runs"
 MODELS = {"m1280": (RUNS / "m1280_v2/weights/best.pt", 1280), "m1280v1": (RUNS / "m1280_v1/weights/best.pt", 1280), "n640": (RUNS / "n640_v1/weights/best.pt", 640)}
 ATTR = Path.home() / "can_data/attr/v1/best.pt"
 KCOL = [(80, 255, 80), (0, 220, 255), (60, 60, 255), (255, 120, 0)]  # front, right, back, left (BGR)
+KCOL_LID = (255, 255, 255)  # point 8 (9-keypoint models): lid centre
 W, H = 1280, 720
 
 
@@ -89,16 +90,17 @@ def draw(img, cans, K, show_ids, show_outline=True):
             col = (0, 220, 0) if c["pnp_err"] < 3 else (0, 140, 255)
             cv2.polylines(img, [np.round(l).astype(np.int32) for l in c["outline"]], False, col, 1, cv2.LINE_AA)
         kp = np.array(c["keypoints"]); kc = np.array(c["kconf"])
-        n = 2 if c["pose"] == "lying" else 8
+        n = 2 if c["pose"] == "lying" else len(kp)  # 8 or 9 (point 8 = lid centre)
         for i in range(n):
             u, v = kp[i]
             if kc[i] < 0.05:
                 continue
+            col = KCOL[i % 4] if i < 8 else KCOL_LID
             # filled >= 0.5, ring 0.3-0.5, small dot below 0.3 (below the PnP threshold)
             if kc[i] >= 0.3:
-                cv2.circle(img, (int(u), int(v)), 5, KCOL[i % 4], -1 if kc[i] >= 0.5 else 2)
+                cv2.circle(img, (int(u), int(v)), 5, col, -1 if kc[i] >= 0.5 else 2)
             else:
-                cv2.circle(img, (int(u), int(v)), 2, KCOL[i % 4], -1)
+                cv2.circle(img, (int(u), int(v)), 2, col, -1)
             if show_ids:
                 cv2.putText(img, str(i), (int(u) + 5, int(v) - 5), 0, 0.4, (255, 255, 255), 1)
         lines = ["%s %.2f" % (c["pose"][:5], c["conf"])]

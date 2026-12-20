@@ -37,7 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "head"))
 from can_geometry import can_outline, pnp_pose  # noqa: E402
 from head import Head, Kinematics  # noqa: E402
 from live_oak import draw, text, to_json  # noqa: E402
-from live_oak_nn import DEFAULT_BLOB, H, W, decode, make_pipeline  # noqa: E402
+from live_oak_nn import DEFAULT_BLOB, H, W, decode, make_pipeline, nn_output  # noqa: E402
 
 HELP = ["t track on/off   space stop   c centre   v straight down   arrows jog 5 deg",
         "q quit   s save   k keypoint ids   o outline   w weak boxes   h hide help"]
@@ -99,7 +99,7 @@ def main():
             got = False
             for m in q_nn.tryGetAll():
                 seq = m.getSequenceNum()
-                cans = decode(np.array(m.getFirstLayerFp16(), np.float32).reshape(30, -1), a.conf)
+                cans = decode(nn_output(m), a.conf)
                 t_cap = m.getTimestamp().total_seconds()  # depthai syncs this to the host's monotonic clock
                 nn_times.append(time.monotonic())
                 lat = (time.monotonic() - t_cap) * 1000

@@ -5,8 +5,9 @@
 Default blob: n640_v2 (YOLO11n-pose, 640, sweep-blur trained), 15 fps on the original OAK-D, ~140 ms latency.
 The m1280_v2 blob also runs (best_640x384_6shave.blob next to its weights) but only at < 4 fps. The camera gives 1280x720
 ISP frames for display and a 640x360 preview, padded to 640x384 (12 px top and bottom) for the network.
-Output (1, 30, 5040): rows 0-3 box cx, cy, w, h in input px; 4-5 class scores (standing, lying, already
-sigmoid); 6-29 eight keypoints as x, y, visibility (already sigmoid). NMS runs on the host.
+Output (1, 6 + 3K, 5040): rows 0-3 box cx, cy, w, h in input px; 4-5 class scores (standing, lying, already
+sigmoid); then K keypoints as x, y, visibility (already sigmoid). K = 8 for the v2 blobs (30 rows) and 9 from v3 on
+(33 rows; point 8 = lid centre); decode() reads K from the row count, so both kinds of blob work. NMS runs on the host.
 
 The HUD shows the network's rate on the device (nn fps) and the latency from capture to decoded result.
 
@@ -32,6 +33,13 @@ NW, NH, PAD = 640, 384, 12  # network input; the 640x360 preview is padded by 12
 SCALE = W / NW
 DEFAULT_BLOB = Path.home() / "can_data/runs/n640_v2/weights/best_640x384_6shave.blob"  # YOLO11n-pose, sweep-blur trained
 HELP = ["q quit   s save   k keypoint ids   o can outline   w weak (gray) boxes   h hide this help"]
+N_ANCHORS = sum((NW // s) * (NH // s) for s in (8, 16, 32))  # 5040 at 640x384
+
+
+def nn_output(msg):
+    """The network's output as a (rows, anchors) array; rows = 6 + 3 * keypoints (30 or 33)."""
+    a = np.array(msg.getFirstLayerFp16(), np.float32)
+    return a.reshape(-1, N_ANCHORS)
 
 
 def make_pipeline(blob, fps, threads, lens, control=False):
@@ -74,7 +82,9 @@ def make_pipeline(blob, fps, threads, lens, control=False):
 
 
 def decode(out, conf=0.3, iou=0.5):
-    """(30, 5040) network output -> list of can dicts in 1280x720 pixels."""
+    """(6 + 3K, anchors) network output -> list of can dicts in 1280x720 pixels, each with K keypoints."""
+    nk = (out.shape[0] - 6) // 3
+    assert out.shape[0] == 6 + 3 * nk, out.shape
     sc = out[4:6].max(0)
     keep = np.nonzero(sc >= conf)[0]
     if len(keep) == 0:
@@ -87,7 +97,7 @@ def decode(out, conf=0.3, iou=0.5):
         a = keep[j]
         x0, y0 = (cx[j] - bw[j] / 2) * SCALE, (cy[j] - bh[j] / 2 - PAD) * SCALE
         x1, y1 = (cx[j] + bw[j] / 2) * SCALE, (cy[j] + bh[j] / 2 - PAD) * SCALE
-        k = out[6:30, a].reshape(8, 3)
+        k = out[6:6 + 3 * nk, a].reshape(nk, 3)
         kp = np.stack([k[:, 0] * SCALE, (k[:, 1] - PAD) * SCALE], 1)
         cans.append({
             "box": [float(x0), float(y0), float(x1), float(y1)],
@@ -128,8 +138,7 @@ def main():
             got = False
             for m in q_nn.tryGetAll():
                 seq = m.getSequenceNum()
-                out = np.array(m.getFirstLayerFp16(), np.float32).reshape(30, -1)
-                cans = decode(out, a.conf)
+                cans = decode(nn_output(m), a.conf)
                 nn_times.append(time.monotonic())
                 lat = (dai.Clock.now() - m.getTimestamp()).total_seconds() * 1000
                 if seq in frames:

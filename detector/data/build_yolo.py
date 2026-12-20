@@ -4,7 +4,8 @@
         --train ~/can_data/sim/train_* --val ~/can_data/sim/val_* \
         [--openimages ~/can_data/real/openimages]
 
-Classes: 0 can_standing, 1 can_lying. 8 keypoints (see detector/sim/gen_cans.py).
+Classes: 0 can_standing, 1 can_lying. 9 keypoints (see detector/sim/gen_cans.py). Renders from before
+v3 have 8; their point 8 (lid centre) is computed here from the saved can pose, camera and instance mask.
 Images are symlinked, labels written in YOLO pose format. Real box-only images get
 their keypoints marked unlabeled (v=0), so they train the box and class only; their
 standing/lying class is guessed from the box shape. Train with detector/train_pose.py, whose
@@ -30,7 +31,8 @@ ap.add_argument("--min-visible-px", type=int, default=30)
 args = ap.parse_args()
 
 out = Path(args.out).expanduser()
-K = 8
+K = 9
+CAN_H = 0.122
 CLASSES = {"standing": 0, "lying": 1}
 
 
@@ -86,6 +88,29 @@ def write(split, name, img_path, lines, aug=False):
     (out / "labels" / split / (name + ".txt")).write_text("\n".join(lines) + ("\n" if lines else ""))
 
 
+def lid_centre(rec, c, d, cache):
+    """Point 8 for an 8-keypoint (v2) label: [u, v, vis] as gen_cans.py would write it."""
+    if c["pose"] != "standing":
+        return [0.0, 0.0, 0]
+    R = np.array(c["can_R_world"]); t = np.array(c["can_t_world"])
+    P = t + R[:, 2] * CAN_H * c["scale"]
+    Rc, ct, Km = np.array(rec["cam_R_world_cv"]), np.array(rec["cam_t_world"]), np.array(rec["K"])
+    pc = (P - ct) @ Rc
+    if pc[2] <= 0:
+        return [0.0, 0.0, 0]
+    u, v = Km[0, 0] * pc[0] / pc[2] + Km[0, 2], Km[1, 1] * pc[1] / pc[2] + Km[1, 2]
+    if not (0 <= u < rec["width"] and 0 <= v < rec["height"]):
+        return [0.0, 0.0, 0]
+    if float(np.dot(ct - P, R[:, 2])) <= 0:
+        return [round(u, 2), round(v, 2), 1]
+    if "mask" not in cache:
+        cache["mask"] = cv2.imread(str(d / "masks" / (Path(rec["image"]).stem + ".png")), cv2.IMREAD_UNCHANGED)
+    m = cache["mask"]
+    ui, vi = int(u), int(v)
+    win = m[max(vi - 2, 0):vi + 3, max(ui - 2, 0):ui + 3] == c["inst_id"] if m is not None else np.zeros(1, bool)
+    return [round(u, 2), round(v, 2), 2 if win.any() else 1]
+
+
 def sim_split(dirs, split):
     n = 0
     for d in dirs:
@@ -94,7 +119,11 @@ def sim_split(dirs, split):
             rec = json.loads(jf.read_text())
             W, H = rec["width"], rec["height"]
             lines = []
+            cache = {}
             for c in rec["cans"]:
+                if len(c["keypoints"]) == 8:
+                    c["keypoints"] = c["keypoints"] + [lid_centre(rec, c, d, cache)]
+                assert len(c["keypoints"]) == K, jf
                 if c["visible_pixels"] < args.min_visible_px:
                     continue
                 x0, y0, x1, y1 = c["bbox_amodal"]
@@ -195,7 +224,7 @@ if AUG:
 train: images/train
 val: images/val
 kpt_shape: [{K}, 3]
-flip_idx: [0, 3, 2, 1, 4, 7, 6, 5]
+flip_idx: [0, 3, 2, 1, 4, 7, 6, 5, 8]
 names:
   0: can_standing
   1: can_lying

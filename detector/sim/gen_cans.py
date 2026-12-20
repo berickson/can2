@@ -13,13 +13,21 @@ Conventions
 - World: Z up, meters. Floor is z = 0.
 - Can frame: origin at the center of the can's bottom on the floor, +Z along the axis
   toward the lid. Can height 122 mm, body diameter 66 mm.
-- Keypoints (8, in this order), defined relative to the camera so they are
+- Keypoints (9, in this order), defined relative to the camera so they are
   well-defined for a symmetric can. d = horizontal unit vector from the can axis toward
-  the camera, s = cross(z, d) (camera's right side).
+  the camera, s = cross(z, d) (camera's right side). With the camera (nearly) straight above
+  the can, d blends toward the image-down direction (KP_D_EPS), so it stays defined overhead.
     standing: 0-3 bottom ring (body bottom edge, r 33 mm, z 9 mm): front(+d), right(+s),
-              back(-d), left(-s); 4-7 top ring (lid rim, r 27 mm, z 122 mm), same order.
-    lying:    0 = bottom-end center, 1 = lid-end center, 2-7 unused.
+              back(-d), left(-s); 4-7 top ring (lid rim, r 27 mm, z 122 mm), same order;
+              8 = lid centre: the centre of the rim circle at z 122 mm (a virtual point in the
+              rim plane, independent of how deep the lid panel sits).
+    lying:    0 = bottom-end center, 1 = lid-end center, 2-8 unused.
+  v2 renders (before 2026-12-20) have 8 keypoints; build_yolo.py adds point 8 from their poses.
 - Camera: OpenCV pinhole (x right, y down, z forward), no distortion.
+- Camera geometry (--geom): "pantilt" (v3 default) puts the lens where red-crash's pan-tilt holds it
+  (lens 68 mm above and 16 mm ahead of the tilt axis, which is 111.2 mm above the head base; the head
+  base 85-300 mm above the floor, half of the frames at 200-300 mm for the tower mount), pitched 5-90 deg down with ~28% of frames at 60-90 deg. "close" is
+  the overhead/close eval layout (45-90 deg, most at 70-90). "v2" is the old one (0.20-0.36 m, 5-65 deg).
 """
 
 import argparse
@@ -47,6 +55,7 @@ parser.add_argument("--hfov-jitter", type=float, default=0.03, help="relative fo
 parser.add_argument("--eval", action="store_true", help="eval layout: even distance spread")
 parser.add_argument("--no-lying", action="store_true", help="no lying cans (v1 eval layout)")
 parser.add_argument("--env", default=None, help="NVIDIA environment USD (path under the Isaac assets root, or URL)")
+parser.add_argument("--geom", default="pantilt", choices=["pantilt", "close", "v2"], help="camera height/pitch model (see top)")
 parser.add_argument("--tb-every", type=int, default=0, help="debug: dump the Python stack every N seconds")
 args, _ = parser.parse_known_args()
 if args.tb_every:
@@ -192,8 +201,27 @@ def set_visible(prim, vis):
 # The print runs up through the neck taper to just under the lid seam; only the seam and lid are bare.
 body_profile = [(R_BODY, Z_BOTTOM_RING), (R_BODY, 0.104), (0.031, 0.110), (0.0285, 0.116)]
 metal_profile = [(0.0, 0.010), (0.022, 0.006), (0.025, 0.0), (0.030, 0.004), (R_BODY, Z_BOTTOM_RING)]
-top_profile = [(0.0285, 0.116), (R_LID, 0.120), (R_LID, CAN_H), (0.0255, CAN_H), (0.025, 0.118), (0.0, 0.118)]
-Z_LID_PANEL = 0.118
+# Lid (v3): a double seam with real thickness (rolled bead from r ~24.5 to 27.2 mm, top at CAN_H), the
+# countersink wall down to a groove, and the centre panel ~6 mm below the seam top with embossed rings.
+# The seam and the panel are separate meshes so the rolled seam can be brighter than the panel.
+Z_LID_PANEL = CAN_H - 0.006
+seam_profile = [(0.0285, 0.116), (0.0272, 0.1172), (0.0273, 0.1195), (0.0272, 0.1210), (0.02695, 0.12175),
+                (0.0265, CAN_H), (0.0258, CAN_H), (0.02525, 0.12175), (0.02485, 0.1210), (0.0246, 0.1195),
+                (0.0243, 0.1175), (0.0240, 0.1160)]
+
+
+def panel_profile(rings):
+    """Countersink groove, then the flat centre panel with embossed rings: rings = [(r, width, height)]."""
+    zp = Z_LID_PANEL
+    prof = [(0.0240, 0.1160), (0.0236, zp - 0.0008), (0.0230, zp - 0.0009), (0.0225, zp - 0.0004), (0.0220, zp)]
+    for r, w, h in sorted(rings, reverse=True):
+        prof += [(r + w, zp), (r + w * 0.5, zp + h), (r - w * 0.5, zp + h), (r - w, zp)]
+    prof += [(0.0, zp + 0.0003)]  # very slight dome
+    return prof
+
+
+LID_RING_SETS = [[], [(0.0185, 0.0012, 0.00045)], [(0.0185, 0.0012, 0.00045), (0.0105, 0.0009, 0.0003)],
+                 [(0.0165, 0.0010, 0.0004)], [(0.0195, 0.0009, -0.0004), (0.0120, 0.0010, 0.0003)]]
 
 
 def extrude_ring(path, outer, inner, z0, z1):
@@ -261,6 +289,7 @@ def opening_outline(n=40):
 
 
 TAB_OUTER, TAB_INNER = tab_outline()
+TAB_Z0, TAB_Z1 = Z_LID_PANEL + 0.0003, Z_LID_PANEL + 0.0013  # 1 mm thick (sheet plus its rolled edges)
 OPENING = opening_outline()
 
 # One material per texture, created once. Swapping texture files on a live material
@@ -277,6 +306,9 @@ floor_mats_gloss = [make_material(f"/World/Looks/floor_g{i}", tex=t, rough=float
 wall_mats = [make_material(f"/World/Looks/wall_{i}", tex=t, rough=0.8) for i, t in enumerate(wall_tex)]
 metal_mats = [make_material(f"/World/Looks/aluminum_{i}", color=tuple(float(x) for x in rng.uniform(0.6, 0.85) * rng.uniform(0.97, 1.03, 3)),
                             metallic=1.0, rough=float(rng.uniform(0.05, 0.35))) for i in range(8)]
+# the rolled seam is burnished: brighter and smoother than the panel
+seam_mats = [make_material(f"/World/Looks/seam_{i}", color=tuple(float(x) for x in rng.uniform(0.78, 0.95) * rng.uniform(0.98, 1.02, 3)),
+                           metallic=1.0, rough=float(rng.uniform(0.03, 0.15))) for i in range(4)]
 dark_mat = make_material("/World/Looks/opening", color=(0.01, 0.01, 0.01), rough=0.9)
 
 cans = []
@@ -285,16 +317,21 @@ for k in range(MAX_CANS):
     x = UsdGeom.Xform.Define(stage, p)
     body = revolve(p + "/body", body_profile)
     bottom = revolve(p + "/bottom", metal_profile, segs=48)
-    top = revolve(p + "/top", top_profile, segs=48)
-    # pull tab and (on opened cans) the dark drinking opening, on the recessed lid panel
+    seam = revolve(p + "/seam", seam_profile, segs=64)
+    # one panel variant per embossed-ring pattern; one is shown per frame
+    panels_k = [revolve(p + f"/panel{j}", panel_profile(rs), segs=64).GetPrim() for j, rs in enumerate(LID_RING_SETS)]
+    # pull tab and (on opened cans) the dark drinking opening, on the recessed lid panel. tabx turns the
+    # whole group about the lid axis; tabl lifts the tab's finger end about the rivet.
     tabx = UsdGeom.Xform.Define(stage, p + "/tabx")
-    extrude_ring(p + "/tabx/tab", TAB_OUTER, TAB_INNER, Z_LID_PANEL + 0.0002, Z_LID_PANEL + 0.0010)
-    rivet = revolve(p + "/tabx/rivet", [(0.0, Z_LID_PANEL + 0.0016), (0.0018, Z_LID_PANEL + 0.0013), (0.0022, Z_LID_PANEL + 0.0010)], segs=16)
-    hole = disc(p + "/tabx/hole", OPENING, Z_LID_PANEL + 0.0001)
+    tabl = UsdGeom.Xform.Define(stage, p + "/tabx/tabl")
+    extrude_ring(p + "/tabx/tabl/tab", TAB_OUTER, TAB_INNER, TAB_Z0, TAB_Z1)
+    # rivet: a domed bump through the tab, with a little collar on the panel
+    rivet = revolve(p + "/tabx/rivet", [(0.0, TAB_Z1 + 0.0007), (0.0012, TAB_Z1 + 0.0006), (0.0020, TAB_Z1 + 0.0002),
+                                        (0.0024, TAB_Z1 - 0.0002), (0.0026, Z_LID_PANEL + 0.0002), (0.0032, Z_LID_PANEL)], segs=24)
+    hole = disc(p + "/tabx/hole", OPENING, Z_LID_PANEL + 0.0005)  # above the embossed ring beads
     bind(hole.GetPrim(), dark_mat)
-    tab = tabx
-    cans.append({"prim": x.GetPrim(), "path": p, "body": body.GetPrim(), "ends": [bottom.GetPrim(), top.GetPrim()],
-                 "tab": tab.GetPrim(), "hole": hole.GetPrim()})
+    cans.append({"prim": x.GetPrim(), "path": p, "body": body.GetPrim(), "ends": [bottom.GetPrim()] + panels_k,
+                 "panels": panels_k, "seam": seam.GetPrim(), "tab": tabx.GetPrim(), "tabl": tabl.GetPrim(), "hole": hole.GetPrim()})
 
 # Floor, walls, tape, paper, distractors.
 floor = UsdGeom.Mesh.Define(stage, "/World/floor")
@@ -541,7 +578,7 @@ def rot_x(a):
 def camera_pose(height, yaw, pitch, roll):
     """World rotation of the USD camera (local -Z forward, +Y up) and of the OpenCV camera."""
     fwd = np.array([math.cos(pitch) * math.cos(yaw), math.cos(pitch) * math.sin(yaw), math.sin(pitch)])
-    right = np.cross(fwd, [0, 0, 1.0]); right /= np.linalg.norm(right)
+    right = np.array([math.sin(yaw), -math.cos(yaw), 0.0])  # = cross(fwd, z) normalized, also defined straight down
     up = np.cross(right, fwd)
     # roll about forward
     cr, sr = math.cos(roll), math.sin(roll)
@@ -566,6 +603,27 @@ def can_surface_points(R, t, n=48):
         rings.append(np.stack([r * np.cos(a), r * np.sin(a), np.full_like(a, z)], 1))
     P = np.concatenate(rings)
     return P @ R.T + t
+
+
+TILT_AXIS_Z = 0.1072 + 0.004  # above the head base (head/red_crash_head_rig.urdf: 71 + 40.2 mm)
+LENS_UP, LENS_FWD = 0.068, 0.016  # lens offset from the tilt axis, in the tilting frame
+
+
+def sample_geometry():
+    """(lens height above the floor, pitch down in degrees) for --geom."""
+    if args.geom == "v2":
+        return rng.uniform(0.20, 0.36), rng.uniform(5, 65)
+    if args.geom == "close":
+        p = rng.uniform(70, 90) if rng.random() < 0.65 else rng.uniform(45, 70)
+    else:
+        u = rng.random()
+        p = rng.uniform(5, 60) if u < 0.72 else (rng.uniform(60, 80) if u < 0.86 else rng.uniform(80, 90))
+    # head base: half the frames on top of the goBILDA tower (0.20-0.30 m), the rest on the deck (91 mm +
+    # dock plate) or the 95 mm bench box (0.085-0.13 m), plus some in between
+    u = rng.random()
+    base = rng.uniform(0.20, 0.30) if u < 0.5 else (rng.uniform(0.085, 0.13) if u < 0.85 else rng.uniform(0.13, 0.20))
+    t = math.radians(p)
+    return base + TILT_AXIS_Z + LENS_UP * math.cos(t) - LENS_FWD * math.sin(t), p
 
 
 def random_can_kind():
@@ -600,10 +658,8 @@ def randomize_scene():
     global FX, FY
     FX = FY = FX0 * (1 + rng.uniform(-args.hfov_jitter, args.hfov_jitter))
     cam.GetFocalLengthAttr().Set(FX * HAP / W)
-    # Camera on red-crash's pan-tilt: optical center about 0.2-0.35 m up (deck 84 mm
-    # plus the pan-tilt), tilted from level to steeply down.
-    cam_h = rng.uniform(0.20, 0.36)
-    pitch = -math.radians(rng.uniform(5, 65))
+    cam_h, pitch_down = sample_geometry()
+    pitch = -math.radians(pitch_down)
     roll = math.radians(rng.normal(0, 1.5))
     hallway = ENV is None and rng.random() < 0.5
     hall_dir = rng.uniform(-math.pi, math.pi)
@@ -704,6 +760,8 @@ def randomize_scene():
 
     # Cans.
     n_cans = int(rng.integers(1, MAX_CANS + 1)) if rng.random() < 0.7 else int(rng.integers(1, 4))
+    if pitch_down > 60 and rng.random() < 0.6:  # overhead views are mostly of one or a few cans
+        n_cans = int(rng.integers(1, 4))
     placed = []
     records = []
     for k, can in enumerate(cans):
@@ -713,25 +771,30 @@ def randomize_scene():
         lying = (not args.no_lying) and rng.random() < 0.25
         xy = None
         want_full = rng.random() < 0.7  # otherwise anywhere, often cut by the frame edge
-        for _ in range(200):
-            # Pick a pixel (a little past the frame edges, so some cans are cut off) and
-            # put the can where that pixel's ray meets the floor.
+        for attempt in range(200):
+            # Pick a pixel (a little past the frame edges, so some cans are cut off) and put the can where
+            # that pixel's ray meets a plane at a random height on the can (the floor in v2), so up close
+            # and overhead the pixel lands on the lid as often as on the base.
             u = rng.uniform(-0.08, 1.08) * W
             v = rng.uniform(-0.02, 1.08) * H
             ray = R_cv @ np.array([(u - CX) / FX, (v - CY) / FY, 1.0])
             if ray[2] > -1e-3:
                 continue
-            cand = (cam_t + (-cam_t[2] / ray[2]) * ray)[:2]
+            zh = 0.0 if args.geom == "v2" else rng.uniform(0, 2 * R_BODY if lying else CAN_H)
+            cand = (cam_t + ((zh - cam_t[2]) / ray[2]) * ray)[:2]
             d = float(np.linalg.norm(cand - cam_t[:2]))
-            if d < 0.15 or d > 3.8:
+            if d > 3.8 or (args.geom == "v2" and d < 0.15):
                 continue
             if not args.eval and d > 1.2 and rng.random() < 0.35:
                 continue  # favor the grasp range a bit
-            if want_full:
+            # the whole can must be in front of the camera (a can partly behind the image plane can't be labeled)
+            uv, z = project(can_surface_points(np.eye(3), np.array([cand[0], cand[1], 0.0])), R_cv, cam_t)
+            if (z <= 0.03).any():
+                continue
+            if want_full and attempt < 120:  # up close a whole can may not fit: then take a partial one
                 # keep the whole can in frame (checked as if standing, plus a margin)
-                uv, z = project(can_surface_points(np.eye(3), np.array([cand[0], cand[1], 0.0])), R_cv, cam_t)
                 m = 0.06 * W if lying else 2
-                if (z <= 0).any() or uv[:, 0].min() < m or uv[:, 1].min() < m or uv[:, 0].max() > W - m or uv[:, 1].max() > H - m:
+                if uv[:, 0].min() < m or uv[:, 1].min() < m or uv[:, 0].max() > W - m or uv[:, 1].max() > H - m:
                     continue
             if not floor_free(cand, 0.075 if lying else 0.04):
                 continue
@@ -762,14 +825,22 @@ def randomize_scene():
         ends = m if (painted and rng.random() < 0.1) else metal  # lids and bottoms are almost always bare aluminum
         for e in can["ends"]:
             bind(e, ends)
-        # pull tab (always) and the drinking hole (opened cans), at a random spot around the lid
+        bind(can["seam"], ends if ends is m else seam_mats[rng.integers(len(seam_mats))])
+        pi_sel = rng.integers(len(can["panels"]))
+        for j, pp in enumerate(can["panels"]):
+            set_visible(pp, j == pi_sel)
+        # pull tab (always) and the drinking hole (opened cans, ~50%), at a random spot around the lid;
+        # the tab's finger end is lifted 0-10 deg about the rivet
         ta = rng.uniform(0, 2 * math.pi)
-        Rt = rot_z(ta)
-        set_pose(can["tab"], Rt, np.zeros(3))
+        set_pose(can["tab"], rot_z(ta), np.zeros(3))
+        lift = math.radians(rng.uniform(0, 10) if rng.random() < 0.7 else rng.uniform(0, 2))
+        Rl = np.array([[math.cos(lift), 0, -math.sin(lift)], [0, 1, 0], [math.sin(lift), 0, math.cos(lift)]])  # +x end rises
+        pivot = np.array([0.0, 0.0, TAB_Z0])
+        set_pose(can["tabl"], Rl, pivot - Rl @ pivot)
         tm = metal_mats[rng.integers(len(metal_mats))]
-        for part in ("tab", "rivet"):
-            bind(stage.GetPrimAtPath(can["path"] + "/tabx/" + part), tm)
-        opened = rng.random() < 0.6
+        bind(stage.GetPrimAtPath(can["path"] + "/tabx/tabl/tab"), tm)
+        bind(stage.GetPrimAtPath(can["path"] + "/tabx/rivet"), tm)
+        opened = rng.random() < 0.5
         set_visible(can["hole"], opened)
         kind = {"red": "painted", "green": "painted", "blue": "painted"}.get(kind, kind)
         records.append({"k": k, "R": R, "t": t, "lying": lying, "kind": kind, "color": color, "scale": scale})
@@ -863,6 +934,23 @@ def randomize_scene():
     return cam_t, R_cv, records
 
 
+N_KPT = 9
+KP_D_EPS = 0.015  # m: below this horizontal camera offset the "front" direction turns toward image-down
+
+
+def front_dir(cam_t, t, R_cv):
+    """Horizontal unit vector from the can axis toward the camera. Straight overhead that direction is
+    undefined, so a small image-down term (the floor direction that appears downward in the image, which
+    for a can ahead of a pitched camera is also toward the camera) keeps it continuous and well defined."""
+    d = np.asarray(cam_t, float) - t
+    d[2] = 0
+    g = np.array([R_cv[0, 1], R_cv[1, 1], 0.0])
+    gn = np.linalg.norm(g)
+    if gn > 1e-6:
+        d = d + KP_D_EPS * g / gn
+    return d / max(np.linalg.norm(d), 1e-9)
+
+
 def label_can(rec, cam_t, R_cv, inst_mask):
     R, t = rec["R"], rec["t"]
     s = rec["scale"]
@@ -870,15 +958,14 @@ def label_can(rec, cam_t, R_cv, inst_mask):
     if rec["lying"]:
         kp3 = np.stack([t, t + up * CAN_H * s])
     else:
-        d = cam_t - t
-        d[2] = 0
-        d /= np.linalg.norm(d)
+        d = front_dir(cam_t, t, R_cv)
         side = np.cross([0, 0, 1.0], d)
         kp3 = []
         for r, z in [(R_BODY, Z_BOTTOM_RING), (R_LID, CAN_H)]:
             c = t + up * z * s
             for v in (d, side, -d, -side):
                 kp3.append(c + v * r * s)
+        kp3.append(t + up * CAN_H * s)  # 8: lid centre
         kp3 = np.stack(kp3)
     kp2, kz = project(kp3, R_cv, cam_t)
 
@@ -910,6 +997,9 @@ def label_can(rec, cam_t, R_cv, inst_mask):
             self_vis.append(float(np.dot(cam_t - P, n)) > 0)
     else:
         for i, P in enumerate(kp3):
+            if i == 8:  # lid centre: seen whenever the camera is above the lid plane
+                self_vis.append(float(np.dot(cam_t - P, up)) > 0)
+                continue
             ring_c = t + up * (Z_BOTTOM_RING if i < 4 else CAN_H) * s
             n = P - ring_c
             n /= np.linalg.norm(n)
@@ -928,8 +1018,8 @@ def label_can(rec, cam_t, R_cv, inst_mask):
         win = inst_mask[max(vi - 2, 0):vi + 3, max(ui - 2, 0):ui + 3]
         vis.append(2 if win.any() else 1)
     if rec["lying"]:
-        vis += [0] * 6
-        kp2 = np.concatenate([kp2, np.zeros((6, 2))])
+        vis += [0] * (N_KPT - 2)
+        kp2 = np.concatenate([kp2, np.zeros((N_KPT - 2, 2))])
     # floor point of the can: bottom center (standing) or axis midpoint dropped to the floor (lying)
     floor_pt = t.copy() if not rec["lying"] else (t + up * CAN_H * s / 2) * np.array([1, 1, 0])
     floor_cam = (floor_pt - cam_t) @ R_cv
