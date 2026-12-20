@@ -1,5 +1,10 @@
 # Turntable status (newest first)
 
+## 2026-12-20: platter screws recessed
+
+- platT 6 → 7 mm, so the M2 counterbores in the centring boss are 2.9 mm deep (floor still 2.0 mm over the key groove). Heads up to 2.9 mm sit below the boss top (74.0) and the rim (74.5); a flat object on the platter never touches them. Ref_Can moved up 1 mm onto the new recess floor (72.0).
+- Re-checked: no overlaps, platter 1.5 mm over the bearing, 1.6 over the cap. Platter STL, 3MF, .sc and pictures re-exported.
+
 ## 2026-12-20: done
 
 - Print faces set on all four parts; no overhang past 45° except short bridges (foot pockets, tie channel, cap sockets, platter key groove). Exported the STLs and 3MF laid on their print faces, plus screenshots. README written with the check table.

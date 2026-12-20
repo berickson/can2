@@ -25,9 +25,10 @@ Heights are from the top of the base floor (Z 0), the same datum as the pan-tilt
 | 53.1 | horn top = hub bottom (same as the pan-tilt) |
 | 59–66 | bearing (same as the pan-tilt) |
 | 65.9 | cap top |
-| 67.5–73.5 | platter (0.5 mm higher than the pan head, for ≥ 1 mm clearance over the bearing) |
-| 71.0 | recess floor, where the can stands |
-| 193 | can top (199 above the table) |
+| 67.5–74.5 | platter (0.5 mm higher than the pan head, for ≥ 1 mm clearance over the bearing) |
+| 72.0 | recess floor, where the can stands |
+| 74.0 | centring boss top |
+| 194 | can top (200 above the table) |
 
 - **Base.** A 170 × 170 mm rounded square (R8 corners), 4 mm floor. The servo stands in the middle in the pan-tilt's pocket, columns and pads, with its horn on the turntable axis. Same features as the pan-tilt base:
   - 0.1 mm friction-fit pocket (`fitL`, `fitW`), 3 mm chamfers at the front corners, R2.1 at the back;
@@ -51,12 +52,12 @@ Heights are from the top of the base floor (Z 0), the same datum as the pan-tilt
   - a 45° cone up to the race shoulder, and the `hubD` 30.0 spigot that presses into the inner race;
   - a key ring on top (r 10.5–13.2, 1.3 mm tall) with a notch at −X;
   - four Ø1.6 pilots for the platter screws, with the ring cut through at each one.
-- **Platter.** Ø105 × 6 mm, flat top. Underneath:
+- **Platter.** Ø105 × 7 mm, flat top. Underneath:
   - a key groove fits over the hub's ring with `keyGap` 0.2 per side;
   - a bridge at −X fills the ring's notch, so the platter goes on one way only.
 
   On top:
-  - 4 × M2 holes with Ø4.4 counterbores, 2 mm of plastic under the heads;
+  - 4 × M2 holes in Ø4.4 counterbores 2.9 mm deep in the boss, with 2 mm of plastic under the heads. Any head up to 2.9 mm tall sits below the boss top (a 1.6 mm pan head ends 1.3 mm below it and 1.8 mm below the rim), so a flat object laid on the platter, or on the boss inside the recess, never touches a screw;
   - a Ø66.6 can recess (`recessD`), 2.5 mm deep (`recessDepth`), with a 0.5 mm lead-in chamfer;
   - a Ø48.5 centring boss (`ringD`), 2 mm tall (`ringH`) with a 0.8 mm lead-in, standing in the recess. It fits inside the can's standing ring and does the centring: a can's bottom tapers in for its lowest 8–10 mm, so the 2.5 mm recess alone barely touches it;
   - 36 ticks engraved 0.6 mm deep, every 10°, 4 mm long, with an 8 mm tick at 0°. The 0° tick sits at −X over the hub's key notch, so with the servo centred (2048, `zero_tick` in head/calibration.yaml) it lines up with the index line on the base.
@@ -87,9 +88,9 @@ PLA, 0.2 mm layers, 3 walls (the 0.1 mm fits were tuned on the pan-tilt print at
 | Base | floor underside | 57 mm | foot pockets (Ø12.5, 1 mm) and the tie channel bridge; window tops are 45°. Print it with dense infill (40 % or more) if you want it heavier; see Stability |
 | Bearing cap | flat bottom | 13.9 mm | the socket ceilings bridge (as on the pan-tilt cap) |
 | Hub | flat bottom (horn side) | 15.7 mm | the cone carries the race shoulder at 45° |
-| Platter | bottom | 6 mm | the key groove prints as a 3.1 mm annular bridge (as on the pan head); the top is the last layer, so it is the flat matte face |
+| Platter | bottom | 7 mm | the key groove prints as a 3.1 mm annular bridge (as on the pan head); the top is the last layer, so it is the flat matte face |
 
-About 215 cm³ of parts in all (base 147, platter 46, cap 13, hub 8).
+About 224 cm³ of parts in all (base 147, platter 55, cap 13, hub 8).
 
 ## Assembly
 
@@ -116,10 +117,10 @@ Change these in `can_turntable.sc` (Parameters) and re-export the part:
 | `recessD`, `recessDepth` | 66.6, 2.5 mm | can recess |
 | `ringD`, `ringH` | 48.5, 2 mm | centring boss inside the can's standing ring |
 | `platZ` | 67.5 mm | spigot top = platter bottom (moves the hub top and platter together) |
-| `platD`, `platT` | 105, 6 mm | platter size |
+| `platD`, `platT` | 105, 7 mm | platter size (the screw counterbores keep a 2 mm floor; a thicker platter makes them deeper) |
 | `baseW`, `floorT`, `footD`, `footDepth`, `footInset` | 170, 4, 12.5, 1, 13 mm | base plate and feet |
 
-Ref_Can is fixed at the default recess height; it doesn't follow `platZ` or `recessDepth`.
+Ref_Can stands on the recess floor at the default values (Z 72.0); it doesn't follow `platZ`, `platT` or `recessDepth` (its sketch plane is moved by hand: `CanSk` origin Z = recess floor − 71).
 
 ## Checks
 
@@ -134,6 +135,7 @@ Run in SolidCraft on the design as committed. Every feature was also built again
 | Other clearances | — | cap to servo top 0.6 mm (the servo's float, as on the pan-tilt); base to hub 1.1 mm | as designed |
 | Concentric: servo output, hub, platter, recess, boss | same axis | horn r10, hub spigot r15, platter rim r52.5, recess r33.3, boss r24.25 and key groove all on (0, 0) to 1e-14 mm; platter screw holes on the hub pilots, hub horn holes on the horn's holes (4.950 vs 4.9497) | pass |
 | Rebuild after parameter changes | no failing features | fitL/fitW 0.3, recessD 68, recessDepth 3, ringD 49.5, ringH 2.5, keyGap 0.1, bearingBore 42.4, hubD 29.8 at once: 125 features, none failing; pocket walls moved to 0.3 per side | pass |
+| Platter screws below the flat faces | head top below the boss top (74.0) and rim (74.5) | counterbore floor 71.1, 2.9 mm under the boss top; 2.0 mm of plastic over the key groove (ceiling 69.1) | pass |
 | Minimum wall | ≥ 2 mm | see below | pass, with three small spots inherited from the pan-tilt |
 | Stability with a 5 N push at the can top | doesn't tip | tips at 2.4 N | **fail**: see below |
 
@@ -141,16 +143,16 @@ Run in SolidCraft on the design as committed. Every feature was also built again
 - **Base:** floor 4 mm (3 under the feet, 2.6 under the tie channel); cradle side walls 2.8; pocket end walls 2.2; cap columns 2.25 round their pilots.
 - **Cap:** plate 3; bore wall 4.4.
 - **Hub:** floor 3.5; 2.35 from each platter pilot to the bearing seat.
-- **Platter:** 3.5 under the recess; 2.0 between the counterbores and the key groove.
+- **Platter:** 4.5 under the recess; 2.0 between the counterbores and the key groove.
 
 Under 2 mm, all copied unchanged from the printed pan-tilt:
 - the cap's 1.2 mm floor over each socket;
 - 1.35 mm between each hub pilot and the nearest horn-screw access hole;
 - the 1 mm tall spigot rings round the cap pilots (1.25 mm).
 
-**Stability.** The full can (385 g) and the parts come to about 687 g, assuming the printed parts at about 85 % of solid PLA, the servo 55 g and the bearing 20 g. The centre of mass is 1.3 mm toward −X (from the servo) and 93 mm above the table.
+**Stability.** The full can (385 g) and the parts come to about 697 g, assuming the printed parts at about 85 % of solid PLA, the servo 55 g and the bearing 20 g. The centre of mass is 1.3 mm toward −X (from the servo) and 93 mm above the table.
 - The feet are 72 mm out along each axis, so the centre of mass is at least 70.7 mm inside the edge of the support square.
-- A push at the can top acts 199 mm above the table. It tips the turntable at 6.74 N × 70.7 / 199 = 2.4 N, not 5 N.
+- A push at the can top acts 200 mm above the table. It tips the turntable at 6.84 N × 70.7 / 200 = 2.4 N, not 5 N.
 - At rest it's stable: it has to lean 37° before it falls.
 - The can itself tips off the platter well before the base goes. Pivoting on its standing ring (r ≈ 25.5), it goes at about 3.78 N × 25.5 / 122 = 0.8 N at the top. The boss centres the can but can't hold it up.
 
