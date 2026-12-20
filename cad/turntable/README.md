@@ -9,7 +9,7 @@ A printed turntable for scanning soda-can labels. A 12 oz can stands on a platte
 | `can_turntable.sc` | SolidCraft design: the four parts, fit parameters, and reference models (servo, bearing, can) |
 | `turntable_base.stl`, `turntable_bearing_cap.stl`, `turntable_hub.stl`, `turntable_platter.stl` | one STL per part, lying on its print face |
 | `can_turntable_print.3mf` | all four parts on their print faces |
-| `images/` | `assembly_iso.png`, `turntable_iso.png` (no can), `section_xz.png` (section through the axis) |
+| `images/` | `assembly_iso.png`, `turntable_iso.png` (no can), `platter_top.png` (angle marks from above), `section_xz.png` (section through the axis) |
 | `BRIEF.md`, `STATUS.md` | the design brief and the work log |
 
 The pan stage of the pan-tilt head ([docs/pan-tilt-design.md](../../docs/pan-tilt-design.md)) is copied here: the upright servo in a friction-fit pocket, the 6806ZZ bearing in a cap screwed to the base, and the hub screwed to the horn and pressed into the bearing's inner race. The bearing takes the can's weight and any side load; the servo only turns it. The pan-tilt file was not changed.
@@ -60,7 +60,9 @@ Heights are from the top of the base floor (Z 0), the same datum as the pan-tilt
   - 4 × M2 holes in Ø4.4 counterbores 2.9 mm deep in the boss, with 2 mm of plastic under the heads. Any head up to 2.9 mm tall sits below the boss top (a 1.6 mm pan head ends 1.3 mm below it and 1.8 mm below the rim), so a flat object laid on the platter, or on the boss inside the recess, never touches a screw;
   - a Ø66.6 can recess (`recessD`), 2.5 mm deep (`recessDepth`), with a 0.5 mm lead-in chamfer;
   - a Ø48.5 centring boss (`ringD`), 2 mm tall (`ringH`) with a 0.8 mm lead-in, standing in the recess. It fits inside the can's standing ring and does the centring: a can's bottom tapers in for its lowest 8–10 mm, so the 2.5 mm recess alone barely touches it;
-  - 36 ticks engraved 0.6 mm deep, every 10°, 4 mm long, with an 8 mm tick at 0°. The 0° tick sits at −X over the hub's key notch, so with the servo centred (2048, `zero_tick` in head/calibration.yaml) it lines up with the index line on the base.
+  - angle marks, all engraved 0.6 mm deep: 36 ticks every 10° (4 mm long, 0.8 wide), larger ticks every 45° (8.5 mm long, 1.2 wide), and a 2 mm wide tick at 0°;
+  - the 45° marks are labelled 0, 45, 90 … 315 (5 mm numbers, built-in Liberation Sans) between the recess and the ticks. Each number's top points at the centre, so it reads upright from outside the platter at that spot. The numbers increase **clockwise seen from above**, so the label at the base's index line is how far the platter has turned counter-clockwise from 0 (positive about +Z). If the servo's positive direction turns out to be clockwise, the reading is the negative of the servo angle.
+  - The 0° tick sits at −X over the hub's key notch, so with the servo centred (2048, `zero_tick` in head/calibration.yaml) it lines up with the index line on the base.
 
 There are no hard stops. Nothing on the platter has a cable, and `calibration.yaml` limits the turntable to ±179°, inside the servo's single turn.
 
@@ -88,7 +90,7 @@ PLA, 0.2 mm layers, 3 walls (the 0.1 mm fits were tuned on the pan-tilt print at
 | Base | floor underside | 57 mm | foot pockets (Ø12.5, 1 mm) and the tie channel bridge; window tops are 45°. Print it with dense infill (40 % or more) if you want it heavier; see Stability |
 | Bearing cap | flat bottom | 13.9 mm | the socket ceilings bridge (as on the pan-tilt cap) |
 | Hub | flat bottom (horn side) | 15.7 mm | the cone carries the race shoulder at 45° |
-| Platter | bottom | 7 mm | the key groove prints as a 3.1 mm annular bridge (as on the pan head); the top is the last layer, so it is the flat matte face |
+| Platter | bottom | 7 mm | the key groove prints as a 3.1 mm annular bridge (as on the pan head); the top is the last layer, so it is the flat matte face. The labels' strokes are about 0.65 mm wide: fine with a 0.4 mm nozzle; paint or fill them with a marker for contrast |
 
 About 224 cm³ of parts in all (base 147, platter 55, cap 13, hub 8).
 

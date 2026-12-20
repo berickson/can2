@@ -1,5 +1,9 @@
 # Turntable status (newest first)
 
+## 2026-12-20: 45° marks and labels
+
+- Platter: larger ticks every 45° (8.5 x 1.2 mm), the 0° tick widened to 2 mm, and engraved labels 0-315 (5 mm, Liberation Sans) increasing clockwise seen from above. The tick and label positions follow platD (checked at Ø115). No overlaps. Platter STL, 3MF, .sc and pictures re-exported.
+
 ## 2026-12-20: platter screws recessed
 
 - platT 6 → 7 mm, so the M2 counterbores in the centring boss are 2.9 mm deep (floor still 2.0 mm over the key groove). Heads up to 2.9 mm sit below the boss top (74.0) and the rim (74.5); a flat object on the platter never touches them. Ref_Can moved up 1 mm onto the new recess floor (72.0).
