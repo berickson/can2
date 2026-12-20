@@ -93,6 +93,7 @@ class Head:
         self.history = deque(maxlen=500)  # (t, {joint: rad}) from servo readback
         self.target = self.goal = None
         self.error, self.running = None, False
+        self.load = {}  # joint -> latest servo load, +-1000 (about +-100% of stall torque)
 
     # ---- ticks <-> radians
     def to_rad(self, name, ticks):
@@ -152,6 +153,7 @@ class Head:
             seq += 1
             t = time.monotonic()
             byid = {s["id"]: s["pos"] for s in states if s["ok"]}
+            self.load = {n: s["load"] for n, i in self.ids.items() for s in states if s["ok"] and s["id"] == i}
             if latched:
                 self.error = "failsafe latched"
             if all(i in byid for i in self.ids.values()):

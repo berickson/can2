@@ -76,7 +76,7 @@
     <parent link="pan_link"/><child link="tilt_link"/>
     <origin xyz="0 0 0.0402"/>  <!-- 107.2 - 67 mm -->
     <axis xyz="0 -1 0"/>
-    <limit lower="-1.484" upper="0.698" effort="2.0" velocity="5.0"/>  <!-- software limits -85 / +40 deg -->
+    <limit lower="-1.5708" upper="0.698" effort="2.0" velocity="5.0"/>  <!-- software limits -90 / +40 deg (hard stops -92.3 / +46.8) -->
   </joint>
 
   <!-- RGB camera, ROS body convention (x forward, y left, z up) -->

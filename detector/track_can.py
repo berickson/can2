@@ -12,7 +12,7 @@ servo readback history), so the ~140 ms network latency doesn't make it overshoo
 through the URDF to base_footprint (the surface the rig stands on): a can standing on that surface should read
 z ~ 0, which checks the URDF heights and the calibration together.
 
-Keys: t track on/off | space stop here | c centre (pan 0, tilt -20) | arrows jog 5 deg
+Keys: t track on/off | space stop here | c centre (pan 0, tilt -20) | v look straight down | arrows jog 5 deg
       q quit | s save | k keypoint ids | o outline | w weak boxes | h help
 """
 import argparse
@@ -34,7 +34,7 @@ from head import Head, Kinematics  # noqa: E402
 from live_oak import draw, text, to_json  # noqa: E402
 from live_oak_nn import DEFAULT_BLOB, H, W, decode, make_pipeline  # noqa: E402
 
-HELP = ["t track on/off   space stop   c centre   arrows jog 5 deg",
+HELP = ["t track on/off   space stop   c centre   v straight down   arrows jog 5 deg",
         "q quit   s save   k keypoint ids   o outline   w weak boxes   h hide help"]
 KEY_LEFT, KEY_UP, KEY_RIGHT, KEY_DOWN = 65361, 65362, 65363, 65364  # cv2.waitKeyEx codes on Linux/GTK
 
@@ -132,6 +132,10 @@ def main():
                     if tracking:
                         pan_t, tilt_t = Kinematics.aim(tracked["dir"])
                         tq = head.get_target()
+                        if tilt_t < math.radians(-75):
+                            # near straight down, pan is ill-defined (a few mm sideways = a big pan swing):
+                            # keep pan, steer with tilt only
+                            pan_t = tq["pan"]
                         if max(abs(pan_t - tq["pan"]), abs(tilt_t - tq["tilt"])) > math.radians(a.deadband):
                             head.set_target(pan=pan_t, tilt=tilt_t)
                 elif tracking and time.monotonic() - last_seen > a.lost:
@@ -166,9 +170,12 @@ def main():
                              (x0, min(y1 + 22, H - 40)), 0.6, (255, 0, 255), 2)
                 q = head.joints()
                 nn_fps = (len(nn_times) - 1) / (nn_times[-1] - nn_times[0]) if len(nn_times) > 1 else 0.0
-                hud = "%s  pan %+.1f  tilt %+.1f  nn %.1f fps  latency %.0f ms%s" % (
-                    "TRACKING" if tracking else "HOLDING", math.degrees(q["pan"]), math.degrees(q["tilt"]),
+                tl = head.load.get("tilt", 0)
+                hud = "%s  pan %+.1f  tilt %+.1f (load %d%%)  nn %.1f fps  latency %.0f ms%s" % (
+                    "TRACKING" if tracking else "HOLDING", math.degrees(q["pan"]), math.degrees(q["tilt"]), abs(tl) // 10,
                     nn_fps, lat, "  [%s]" % head.error if head.error else "")
+                if abs(tl) > 500:
+                    text(vis, "TILT LOAD %d%%: against the stop? jog up" % (abs(tl) // 10), (10, H - 44), 0.8, (0, 0, 255), 2)
                 text(vis, hud, (10, H - 12), 0.7, (0, 255, 0) if tracking else (0, 255, 255), 2)
                 if show_help:
                     for hi, t in enumerate(HELP):
@@ -194,6 +201,9 @@ def main():
             elif k == ord(" "):
                 tracking = False
                 head.set_target(**head.joints())
+            elif k == ord("v"):
+                tracking = False
+                head.set_target(tilt=math.radians(-90))
             elif k == ord("c"):
                 tracking = False
                 head.set_target(pan=0.0, tilt=math.radians(-20))
