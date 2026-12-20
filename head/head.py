@@ -112,6 +112,9 @@ class Head:
         self.target = self.goal = None
         self.error, self.running = None, False
         self.load = {}  # joint -> latest servo load, +-1000 (about +-100% of stall torque)
+        # integral correction for steady-state sag (rad offset added to each goal)
+        self.offset = {n: 0.0 for n in self.cal}
+        self.ki, self.i_max, self.i_deadband = 3.0, math.radians(8), math.radians(0.3)
 
     # ---- ticks <-> radians
     def to_rad(self, name, ticks):
@@ -161,7 +164,9 @@ class Head:
                 for n in self.goal:
                     step = self.max_speed * dt
                     self.goal[n] += min(max(self.target[n] - self.goal[n], -step), step)
-                goals = {self.ids[n]: self.to_ticks(n, v) for n, v in self.goal.items()}
+                # send goal + offset: the offset integrates the error between where we asked to be and where the
+                # servo reports, so a joint that sags under load (tilt under the camera's weight) still arrives
+                goals = {self.ids[n]: self.to_ticks(n, v + self.offset[n]) for n, v in self.goal.items()}
             try:
                 latched, states = self.link.command(seq, torque=True, goals=goals)
             except Exception as e:  # noqa: BLE001 - a missed reply; the next command retries
@@ -176,7 +181,13 @@ class Head:
                 self.error = "failsafe latched"
             if all(i in byid for i in self.ids.values()):
                 with self.lock:
-                    self.history.append((t, {n: self.to_rad(n, byid[i]) for n, i in self.ids.items()}))
+                    q = {n: self.to_rad(n, byid[i]) for n, i in self.ids.items()}
+                    self.history.append((t, q))
+                    for n in q:
+                        err = self.goal[n] - q[n]
+                        if abs(self.target[n] - self.goal[n]) < 1e-6 and abs(err) > self.i_deadband:
+                            # settled goal but the joint is off: integrate (anti-windup clamp)
+                            self.offset[n] = min(max(self.offset[n] + self.ki * err * dt, -self.i_max), self.i_max)
             time.sleep(max(0.0, self.period - (time.monotonic() - now)))
 
     # ---- interface

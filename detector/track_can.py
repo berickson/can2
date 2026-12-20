@@ -231,8 +231,9 @@ def main():
                 q = head.joints()
                 nn_fps = (len(nn_times) - 1) / (nn_times[-1] - nn_times[0]) if len(nn_times) > 1 else 0.0
                 tl = head.load.get("tilt", 0)
-                hud = "%s  pan %+.1f  tilt %+.1f (load %d%%)  %s  nn %.1f fps  latency %.0f ms%s" % (
+                hud = "%s  pan %+.1f  tilt %+.1f (load %d%%, sag corr %+.1f)  %s  nn %.1f fps  latency %.0f ms%s" % (
                     "TRACKING" if tracking else "HOLDING", math.degrees(q["pan"]), math.degrees(q["tilt"]), abs(tl) // 10,
+                    math.degrees(head.offset.get("tilt", 0.0)),
                     ("focus %.2f m (lens %d)" % (focus_d, lens_now)) if focus_fit and focus_d else "lens %d" % lens_now,
                     nn_fps, lat, "  [%s]" % head.error if head.error else "")
                 if abs(tl) > 500:
