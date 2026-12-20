@@ -1,6 +1,8 @@
 """Point the pan-tilt head at a can: detector on the OAK-D, head over nerd-servo-buddy, TF from the URDF.
 
-    ~/can_data/.venv/bin/python detector/track_can.py [--blob path.blob] [--max-speed 60]
+    ~/can_data/.venv/bin/python detector/track_can.py [--blob path.blob] [--max-speed 60] [--depth]
+
+--depth also runs stereo depth and labels each can with stereo/PnP depth on its front face (see depth_check.py).
 
 Needs head/calibration.yaml calibrated (head/calibrate.py). Starts HOLDING where the head is; nothing moves until
 you press a key.
@@ -47,17 +49,25 @@ def main():
     ap.add_argument("--max-speed", type=float, default=60, help="deg/s")
     ap.add_argument("--deadband", type=float, default=1.0, help="deg; smaller aim errors are ignored")
     ap.add_argument("--lost", type=float, default=1.5, help="s without the can before it stops and holds")
-    ap.add_argument("--save-dir", default=str(Path.home() / "can_data/real/track"))
+    ap.add_argument("--depth", action="store_true", help="add stereo depth and the stereo/PnP scale check")
+    ap.add_argument("--save-dir", default=None, help="default ~/can_data/real/track (depth_check with --depth)")
     a = ap.parse_args()
-    save = Path(a.save_dir); save.mkdir(parents=True, exist_ok=True)
+    save = Path(a.save_dir or Path.home() / "can_data/real" / ("depth_check" if a.depth else "track"))
+    save.mkdir(parents=True, exist_ok=True)
+    pipeline = make_pipeline(a.blob, a.fps, 2, a.focus)
+    if a.depth:
+        from depth_check import add_stereo, stereo_ratio
+        add_stereo(pipeline)
     kin = Kinematics()
 
     with Head(max_speed=math.radians(a.max_speed)) as head, \
-            dai.Device(make_pipeline(a.blob, a.fps, 2, a.focus)) as dev:
+            dai.Device(pipeline) as dev:
         K = np.array(dev.readCalibration().getCameraIntrinsics(dai.CameraBoardSocket.CAM_A, W, H))
         Kinv = np.linalg.inv(K)
         q_isp = dev.getOutputQueue("isp", maxSize=8, blocking=False)
         q_nn = dev.getOutputQueue("nn", maxSize=4, blocking=False)
+        q_d = dev.getOutputQueue("depth", maxSize=8, blocking=False) if a.depth else None
+        depths, ratio_hist, depth = deque(maxlen=10), {}, None
         frames, nn_times, lat = {}, deque(maxlen=30), 0.0
         show_ids, show_outline, show_weak, show_help = False, True, True, True
         tracking, last_seen, locked = False, 0.0, None  # locked: base-frame aim direction of the tracked can
@@ -67,6 +77,9 @@ def main():
         while True:
             for m in q_isp.tryGetAll():
                 frames[m.getSequenceNum()] = m
+            if q_d is not None:
+                for m in q_d.tryGetAll():
+                    depths.append((m.getTimestamp().total_seconds(), m.getFrame()))
             got = False
             for m in q_nn.tryGetAll():
                 seq = m.getSequenceNum()
@@ -76,6 +89,7 @@ def main():
                 lat = (time.monotonic() - t_cap) * 1000
                 if seq in frames:
                     vis_frame = frames[seq].getCvFrame()
+                    depth = min(depths, key=lambda d: abs(d[0] - t_cap))[1] if depths else None
                 got = True
                 for s in [s for s in frames if s <= seq]:
                     del frames[s]
@@ -100,6 +114,13 @@ def main():
                             c["pnp_dist"], c["pnp_err"] = float(np.linalg.norm(pp[1])), float(pp[2])
                             c["outline"] = can_outline(K, pp[0], pp[1])
                             c["base_xyz"] = (T @ np.append(pp[1].ravel(), 1.0))[:3].tolist()
+                            if depth is not None:
+                                r = stereo_ratio(K, depth, pp[0], pp[1])
+                                if r is not None:
+                                    cell = tuple(np.round(np.array(c["base_xyz"][:2]) / 0.05).astype(int))
+                                    ratio_hist.setdefault(cell, deque(maxlen=60)).append(r)
+                                    c["ratio"], c["ratio_med"] = r, float(np.median(ratio_hist[cell]))
+                                    c["pp"] = pp
                 strong = [c for c in cans if not c["weak"]]
                 if strong:
                     # keep the can we were on (nearest in direction); otherwise take the most confident
@@ -129,6 +150,12 @@ def main():
                             cv2.rectangle(vis, (x0, y0), (x1, y1), (150, 150, 150), 1)
                             text(vis, "weak %.2f" % c["conf"], (max(x0, 0), max(y0 - 6, 14)), 0.5, (190, 190, 190))
                 draw(vis, strong, K, show_ids, show_outline)
+                for c in strong:
+                    if "ratio" in c:
+                        stereo_ratio(K, depth, c["pp"][0], c["pp"][1], vis)  # cyan dots where depth is read
+                        x0, y0, x1, y1 = map(int, c["box"])
+                        text(vis, "stereo/pnp %.3f  running %.3f" % (c["ratio"], c["ratio_med"]),
+                             (x0, min(y1 + 44, H - 40)), 0.6, (255, 255, 0), 2)
                 cv2.drawMarker(vis, (int(K[0, 2]), int(K[1, 2])), (255, 255, 255), cv2.MARKER_CROSS, 30, 1)
                 if tracked is not None:
                     x0, y0, x1, y1 = map(int, tracked["box"])
@@ -154,7 +181,9 @@ def main():
                     cv2.imwrite(str(save / f"{stem}_det.jpg"), vis, [cv2.IMWRITE_JPEG_QUALITY, 85])
                     (save / f"{stem}.json").write_text(json.dumps(
                         {"blob": a.blob, "joints_at_capture": q_cap, "cans": cans}, default=to_json))
-                    print("saved", stem)
+                    if a.depth and depth is not None:
+                        np.save(save / f"{stem}_depth.npy", depth)
+                    print("saved", stem, ["%.3f" % c["ratio"] for c in cans if "ratio" in c])
 
             if k == ord("q") or cv2.getWindowProperty(win, cv2.WND_PROP_VISIBLE) < 1:
                 break
