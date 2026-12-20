@@ -1,0 +1,8 @@
+can_turntable.sc contains one third-party reference model, used for fit and
+clearance checks only (it is not printed):
+
+- STS3215_03a.step, from TheRobotStudio/SO-ARM100
+  (https://github.com/TheRobotStudio/SO-ARM100), Apache License 2.0.
+  Exported here from cad/pan-tilt/red_crash_pan_tilt.sc (the pan servo).
+
+The printed parts (Base, BearingCap, Hub, Platter) are original to this repo.

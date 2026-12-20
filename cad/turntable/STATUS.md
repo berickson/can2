@@ -1,0 +1,20 @@
+# Turntable status (newest first)
+
+## 2026-12-20: done
+
+- Print faces set on all four parts; no overhang past 45° except short bridges (foot pockets, tie channel, cap sockets, platter key groove). Exported the STLs and 3MF laid on their print faces, plus screenshots. README written with the check table.
+- Open: stability fails the 5 N test (tips at 2.4 N). The can's standing-ring size behind the centring boss is an estimate to check on a real can.
+
+## 2026-12-20: parts built, checks run
+
+- Built in a new SolidCraft tab (`can_turntable`): Base, BearingCap, Hub, Platter, with Ref_Servo (the pan-tilt's STS3215 model, exported as STEP), Ref_Bearing6806 and Ref_Can (approximate 12 oz profile).
+- Every feature was checked against a hand-computed volume change. No overlaps (7 pairs checked). Platter clears the bearing by 1.5 mm and the cap by 1.6. Pocket 0.1 mm per side. Everything is concentric to 1e-14 mm.
+- Rebuilds with fitL/fitW 0.3, recessD 68, recessDepth 3, ringD 49.5, ringH 2.5, keyGap 0.1, bearingBore 42.4, hubD 29.8: no failing features.
+- Stability: tips at a 2.4 N push at the can top (full can, about 687 g in all). A 5 N push needs about 750 g of ballast. The can itself tips out at about 0.8 N.
+- Next: screenshots, print faces, STL/3MF export, README.
+
+## 2026-12-20: started
+
+- Read the brief, docs/pan-tilt-design.md and the pan stage in red_crash_pan_tilt.sc (pocket, columns, pads, windows, cap, hub, bearing; read only).
+- Plan: world Z 0 = floor top (the pan-tilt's plate top). The servo stands on 4 pads at Z 18.5 with its rim, like the pan servo; the 15 mm under it is for the bus plugs, which leave through the side windows. Horn 53.1, hub bottom 53.1, bearing 59-66, cap top 65.9, platter 67.5-73.5.
+- Base: 170 x 170 rounded square, 4 mm floor, the pan cradle in the middle. Platter Ø105 keyed and screwed to the hub like the pan head. The pan stop lug and tooth are dropped: nothing on the platter has a cable.
