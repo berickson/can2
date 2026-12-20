@@ -84,6 +84,10 @@ def main():
         show_ids, show_outline, show_weak, show_help = False, True, True, True
         tracking, last_seen, locked = False, 0.0, None  # locked: base-frame aim direction of the tracked can
         cans, vis_frame, tracked = [], None, None
+        log_path = save / "track_log.csv"
+        log = open(log_path, "a")
+        log.write("# t_cap,pan,tilt,box_cx,box_cy,box_w,box_h,conf,pose,n_strong,aim_xyz,pan_target,tilt_target,moved\n")
+        print("logging tracking to", log_path)
         win = "track can"
         cv2.namedWindow(win, cv2.WINDOW_NORMAL); cv2.resizeWindow(win, W, H)
         while True:
@@ -156,15 +160,26 @@ def main():
                         # direction-only aiming overshoot and hunt when the can is within ~15 cm.
                         dvec, C = tracked["dir"], T[:3, 3]
                         zt = 0.033 if tracked["pose"] == "lying" else 0.061 + 0.061 * max(0.0, -dvec[2])
+                        X = None
                         if dvec[2] < -0.05 and C[2] > zt:
-                            pan_t, tilt_t = kin.aim_point(C + (zt - C[2]) / dvec[2] * dvec)
+                            X = C + (zt - C[2]) / dvec[2] * dvec
+                            pan_t, tilt_t = kin.aim_point(X)
                         else:
                             pan_t, tilt_t = Kinematics.aim(dvec)
                         tq = head.get_target()
                         pan_t = tq["pan"] if pan_t is None else pan_t  # straight below the pan axis: keep pan
                         tilt_t = tq["tilt"] if tilt_t is None else tilt_t
-                        if max(abs(pan_t - tq["pan"]), abs(tilt_t - tq["tilt"])) > math.radians(a.deadband):
+                        moved = max(abs(pan_t - tq["pan"]), abs(tilt_t - tq["tilt"])) > math.radians(a.deadband)
+                        if moved:
                             head.set_target(pan=pan_t, tilt=tilt_t)
+                        tracked["aim_X"] = X
+                        bx0, by0, bx1, by1 = tracked["box"]
+                        log.write("%.3f,%.2f,%.2f,%.0f,%.0f,%.0f,%.0f,%.2f,%s,%d,%s,%.2f,%.2f,%d\n" % (
+                            t_cap, math.degrees(q_cap["pan"]), math.degrees(q_cap["tilt"]), (bx0 + bx1) / 2,
+                            (by0 + by1) / 2, bx1 - bx0, by1 - by0, tracked["conf"], tracked["pose"], len(strong),
+                            "" if X is None else "%.3f;%.3f;%.3f" % tuple(X), math.degrees(pan_t),
+                            math.degrees(tilt_t), moved))
+                        log.flush()
                 elif tracking and time.monotonic() - last_seen > a.lost:
                     head.set_target(**head.joints())  # lost it: stop where we are
                     locked = None
@@ -203,7 +218,11 @@ def main():
                 cv2.drawMarker(vis, (int(K[0, 2]), int(K[1, 2])), (255, 255, 255), cv2.MARKER_CROSS, 30, 1)
                 if tracked is not None:
                     x0, y0, x1, y1 = map(int, tracked["box"])
-                    cv2.rectangle(vis, (x0 - 4, y0 - 4), (x1 + 4, y1 + 4), (255, 0, 255), 2)
+                    cv2.rectangle(vis, (x0 - 5, y0 - 5), (x1 + 5, y1 + 5), (255, 255, 255), 3)
+                    text(vis, "TRACKED", (x0, max(y0 - 50, 14)), 0.6, (255, 255, 255), 2)
+                    cx, cy = int((x0 + x1) / 2), int((y0 + y1) / 2)
+                    cv2.drawMarker(vis, (cx, cy), (255, 255, 255), cv2.MARKER_TILTED_CROSS, 24, 2)
+                    cv2.line(vis, (cx, cy), (int(K[0, 2]), int(K[1, 2])), (255, 255, 255), 1)
                     if "base_xyz" in tracked:
                         bx, by, bz = tracked["base_xyz"]
                         text(vis, "rig x %.2f y %.2f z %+.3f m  (range %.2f%s)" % (
