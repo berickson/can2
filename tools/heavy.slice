@@ -1,0 +1,9 @@
+[Unit]
+Description=Heavy batch jobs (training, Isaac renders, evals), capped so the desktop survives
+
+[Slice]
+# Everything started with ~/projects/can2/tools/heavy shares this budget.
+# The machine has 61 GB; this leaves ~23 GB for GNOME, VS Code, Chrome and SolidCraft.
+MemoryHigh=32G
+MemoryMax=38G
+MemorySwapMax=2G

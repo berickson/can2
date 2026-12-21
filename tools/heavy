@@ -1,0 +1,15 @@
+#!/bin/bash
+# Run a heavy job (training, Isaac renders, big evals) inside heavy.slice, which caps all heavy jobs
+# together at 38 GB (MemoryHigh 32 GB). If they exceed it, the kernel kills a job in the slice instead
+# of systemd-oomd killing GNOME Shell and VS Code (which happened twice on 2026-12-20).
+#   tools/heavy ~/can_data/.venv/bin/python detector/train_pose.py ...
+#   tools/heavy ./queue_round3.sh
+# Slice unit: ~/.config/systemd/user/heavy.slice (see tools/heavy.slice for the copy in git).
+set -e
+if ! systemctl --user cat heavy.slice >/dev/null 2>&1; then
+  mkdir -p ~/.config/systemd/user
+  cp "$(dirname "$0")/heavy.slice" ~/.config/systemd/user/heavy.slice
+  systemctl --user daemon-reload
+fi
+exec systemd-run --user --quiet --scope --collect --slice=heavy.slice \
+  -p MemoryHigh=32G -p MemoryMax=38G "$@"
