@@ -7,3 +7,9 @@
 # Python bytecode and CAD agent scratch
 __pycache__/
 cad/*/work/
+
+# Secrets/local env and ROS 2 colcon output
+.env
+white_crash_ws/log/
+white_crash_ws/build/
+white_crash_ws/install/
