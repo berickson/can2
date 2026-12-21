@@ -34,7 +34,7 @@ from webview import WebView, add_args  # noqa: E402
 W, H = 1280, 720
 NW, NH, PAD = 640, 384, 12  # network input; the 640x360 preview is padded by 12 px top and bottom
 SCALE = W / NW
-DEFAULT_BLOB = Path.home() / "can_data/runs/n640_v2/weights/best_640x384_6shave.blob"  # YOLO11n-pose, sweep-blur trained
+DEFAULT_BLOB = Path.home() / "can_data/runs/n640_v3/weights/best_640x384_6shave.blob"  # YOLO11n-pose round 3: 9 keypoints, overhead/close data (n640_v2 read cans ~8% small)
 BUTTONS = [("s", "save"), ("k", "keypoint ids"), ("o", "can outline"), ("w", "weak (gray) boxes"),
            ("h", "hide buttons"), ("q", "quit")]
 N_ANCHORS = sum((NW // s) * (NH // s) for s in (8, 16, 32))  # 5040 at 640x384

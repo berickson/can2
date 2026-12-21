@@ -5,8 +5,10 @@
 The view opens in a browser window (detector/webview.py; --no-browser prints the URL for another machine). Press q
 in it, or close it, to quit; Ctrl-C works too.
 
---depth also runs stereo depth and labels each can with stereo/PnP depth on its front face (see depth_check.py),
-and CORRECTS the PnP distance with it (outline, rig position and range use the stereo scale; PnP keeps the pose).
+Stereo depth runs by default (--no-stereo turns it off). Each standing can is labelled with both distances: PnP
+(mono, from the keypoints) and stereo (measured on its front face, see depth_check.py), with their ratio. The
+side panel shows both for the tracked can. Control uses PnP unless --depth is given: then the stereo scale
+CORRECTS the PnP distance (outline, rig position, range and focus use it; PnP keeps the pose).
 
 Focus: with head/focus.yaml (detector/focus_cal.py) the lens follows the top of the tracked can (lid centre from
 the pose), or with no can, where the optical axis meets can-top height (12.2 cm above the rig's surface).
@@ -60,7 +62,8 @@ def main():
     ap.add_argument("--max-speed", type=float, default=60, help="deg/s")
     ap.add_argument("--deadband", type=float, default=1.0, help="deg; smaller aim errors are ignored")
     ap.add_argument("--lost", type=float, default=1.5, help="s without the can before it stops and holds")
-    ap.add_argument("--depth", action="store_true", help="add stereo depth and the stereo/PnP scale check")
+    ap.add_argument("--depth", action="store_true", help="correct the PnP distance with the stereo scale")
+    ap.add_argument("--no-stereo", action="store_true", help="don't run stereo depth (mono only)")
     ap.add_argument("--save-dir", default=None, help="default ~/can_data/real/track (depth_check with --depth)")
     add_args(ap)
     a = ap.parse_args()
@@ -72,7 +75,8 @@ def main():
         import yaml
         focus_fit = yaml.safe_load(fy.read_text()).get("fit") or None
     pipeline = make_pipeline(a.blob, a.fps, 2, a.focus if a.focus is not None else 129, control=True)
-    if a.depth:
+    use_stereo = a.depth or not a.no_stereo
+    if use_stereo:
         from depth_check import add_stereo, stereo_ratio
         add_stereo(pipeline)
     kin = Kinematics()
@@ -85,7 +89,7 @@ def main():
         # small non-blocking host queues, drained every loop: the newest message wins, nothing piles up
         q_isp = dev.getOutputQueue("isp", maxSize=4, blocking=False)  # a few, to find the frame an nn result is from
         q_nn = dev.getOutputQueue("nn", maxSize=1, blocking=False)
-        q_d = dev.getOutputQueue("depth", maxSize=2, blocking=False) if a.depth else None
+        q_d = dev.getOutputQueue("depth", maxSize=2, blocking=False) if use_stereo else None
         q_ctl = dev.getInputQueue("control")
         lens_now, lens_sent_t, focus_d = (a.focus if a.focus is not None else 129), 0.0, None
         depths, ratio_hist, depth = deque(maxlen=10), {}, None
@@ -154,13 +158,14 @@ def main():
                                     ratio_hist.setdefault(cell, deque(maxlen=60)).append(r)
                                     c["ratio"], c["ratio_med"] = r, float(np.median(ratio_hist[cell]))
                                     c["pp"] = pp
-                                    # stereo sets the scale, PnP keeps the pose: slide the can along its ray
                                     c["pnp_base_xyz"] = c["base_xyz"]
                                     tv = pp[1] * r
                                     c["stereo_dist"] = float(np.linalg.norm(tv))
-                                    c["outline"] = can_outline(K, pp[0], tv)
-                                    c["base_xyz"] = (T @ np.append(tv.ravel(), 1.0))[:3].tolist()
-                            c["tvec_used"] = pp[1] * c.get("ratio", 1.0)
+                                    if a.depth:
+                                        # stereo sets the scale, PnP keeps the pose: slide the can along its ray
+                                        c["outline"] = can_outline(K, pp[0], tv)
+                                        c["base_xyz"] = (T @ np.append(tv.ravel(), 1.0))[:3].tolist()
+                            c["tvec_used"] = pp[1] * (c.get("ratio", 1.0) if a.depth else 1.0)
                             c["rvec"] = pp[0]
                 strong = [c for c in cans if not c["weak"]]
                 if strong:
@@ -230,11 +235,16 @@ def main():
                             text(vis, "weak %.2f" % c["conf"], (max(x0, 0), max(y0 - 6, 14)), 0.5, (190, 190, 190))
                 draw(vis, strong, K, show_ids, show_outline)
                 for c in strong:
+                    if "pnp_dist" not in c:
+                        continue
+                    x0, y0, x1, y1 = map(int, c["box"])
                     if "ratio" in c:
                         stereo_ratio(K, depth, c["pp"][0], c["pp"][1], vis)  # cyan dots where depth is read
-                        x0, y0, x1, y1 = map(int, c["box"])
-                        text(vis, "stereo/pnp %.3f  running %.3f  -> %.3f m" % (c["ratio"], c["ratio_med"], c["stereo_dist"]),
-                             (x0, min(y1 + 44, H - 40)), 0.6, (255, 255, 0), 2)
+                        label = "pnp %.3f m  stereo %.3f m  (x%.3f, run %.3f)" % (
+                            c["pnp_dist"], c["stereo_dist"], c["ratio"], c["ratio_med"])
+                    else:
+                        label = "pnp %.3f m  stereo -" % c["pnp_dist"]
+                    text(vis, label, (x0, min(y1 + 44, H - 40)), 0.6, (255, 255, 0), 2)
                 cv2.drawMarker(vis, (int(K[0, 2]), int(K[1, 2])), (255, 255, 255), cv2.MARKER_CROSS, 30, 1)
                 if tracked is not None:
                     x0, y0, x1, y1 = map(int, tracked["box"])
@@ -246,7 +256,7 @@ def main():
                     if "base_xyz" in tracked:
                         bx, by, bz = tracked["base_xyz"]
                         text(vis, "rig x %.2f y %.2f z %+.3f m  (range %.2f%s)" % (
-                            bx, by, bz, math.hypot(bx, by), ", stereo-scaled" if "ratio" in tracked else ""),
+                            bx, by, bz, math.hypot(bx, by), ", stereo-scaled" if a.depth and "ratio" in tracked else ""),
                              (x0, min(y1 + 22, H - 40)), 0.6, (255, 0, 255), 2)
                 q = head.joints()
                 nn_fps = (len(nn_times) - 1) / (nn_times[-1] - nn_times[0]) if len(nn_times) > 1 else 0.0
@@ -263,6 +273,12 @@ def main():
                     "nn": "%.1f fps" % nn_fps, "latency": "%.0f ms" % lat,
                     "img age": "%.0f ms" % ((time.monotonic() - vis_t) * 1000),
                     "cans": "%d (+%d weak)" % (len(strong), len(cans) - len(strong)),
+                    "pnp dist": "%.3f m" % tracked["pnp_dist"] if tracked is not None and "pnp_dist" in tracked else "-",
+                    "stereo dist": ("%.3f m" % tracked["stereo_dist"]) if tracked is not None and "stereo_dist" in tracked
+                                   else ("off" if not use_stereo else "-"),
+                    "stereo/pnp": ("%.3f (running %.3f)" % (tracked["ratio"], tracked["ratio_med"]))
+                                  if tracked is not None and "ratio" in tracked else "-",
+                    "distance used": ("stereo-scaled" if a.depth else "pnp (mono)"),
                     "head error": head.error or "-"})
                 tm.append(("draw", time.monotonic()))
                 view.show(vis)
@@ -275,7 +291,7 @@ def main():
                     cv2.imwrite(str(save / f"{stem}_det.jpg"), vis, [cv2.IMWRITE_JPEG_QUALITY, 85])
                     (save / f"{stem}.json").write_text(json.dumps(
                         {"blob": a.blob, "joints_at_capture": q_cap, "lens": lens_now, "focus_m": focus_d, "cans": cans}, default=to_json))
-                    if a.depth and depth is not None:
+                    if depth is not None:
                         np.save(save / f"{stem}_depth.npy", depth)
                     print("saved", stem, ["%.3f" % c["ratio"] for c in cans if "ratio" in c])
 

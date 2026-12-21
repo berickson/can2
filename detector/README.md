@@ -93,6 +93,7 @@ The live tools (`live_oak.py`, `live_oak_nn.py`, `track_can.py`, `depth_check.py
 
 [live_oak_nn.py](live_oak_nn.py) runs the detector blob on the OAK-D itself; the host only decodes the (30, 5040) output, runs NMS and draws.
 
+- **n640_v3** is the default since 2026-12-20 (round 3: 9 keypoints, overhead and close-range renders). Real frames: overhead keypoint confidence 0.95 (v2: 0.01), stereo/PnP size ratio 1.02 (v2: 0.92, cans read ~8% small); confirmed live by the user. Comparison in [results/round3/n640_v3_vs_v2.md](results/round3/n640_v3_vs_v2.md).
 - **n640_v2** (YOLO11n-pose at 640, fine-tuned from n640_v1 with the keypoint-confidence fix and sweep motion blur on half the training images, 40 epochs, no early stopping): a steady **15 fps** (the camera rate) with about 140 ms from capture to result. The medium model compiled at 640x384 runs at under 4 fps and, trained at 1280, misses cans at 640.
 - n640_v1 gives keypoint confidence 0 on real frames (trained before the fix), so don't use it.
 - Held-out sim, 400 frames each, imgsz 640, median floor error with the exact camera pose (n640_v2):

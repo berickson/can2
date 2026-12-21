@@ -17,8 +17,8 @@ Tools in `detector/` that use the head:
 
 | Command | What it does |
 | --- | --- |
-| `detector/track_can.py` | Detector on the OAK-D + head control, viewed in a browser window that opens by itself (`--no-browser` prints the URL). Keys in that window (also buttons): `t` track, space stop, `c` centre, `v` straight down, arrows jog 5°, `s` save, `k`/`o`/`w` overlays, `h` hide buttons, `q` quit. Closing the window or Ctrl-C also quits |
-| `detector/depth_check.py` | Same as `track_can.py --depth`: adds stereo depth, the stereo/PnP scale label, and stereo-scaled pose |
+| `detector/track_can.py` | Detector on the OAK-D + head control, viewed in a browser window that opens by itself (`--no-browser` prints the URL). Keys in that window (also buttons): `t` track, space stop, `c` centre, `v` straight down, arrows jog 5°, `s` save, `k`/`o`/`w` overlays, `h` hide buttons, `q` quit. Closing the window or Ctrl-C also quits. Stereo depth runs by default: each can shows its PnP (mono) and stereo distance and their ratio, and the side panel shows both for the tracked can; control uses PnP (`--no-stereo` for mono only) |
+| `detector/depth_check.py` | Same as `track_can.py --depth`: control and focus use the stereo-scaled distance instead of PnP; saves to `real/depth_check` |
 | `detector/focus_cal.py` | Sweeps the lens at several tilts with the desk as target; `--here` adds one sample at whatever is in view |
 
 ## How the head behaves
