@@ -3,3 +3,7 @@
 # SolidCraft lock and backup files
 .~*.sc.lock
 *.sc.bak
+
+# Python bytecode and CAD agent scratch
+__pycache__/
+cad/*/work/
