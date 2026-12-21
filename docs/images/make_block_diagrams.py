@@ -67,31 +67,28 @@ R1, R2, R3, R4 = 170, 396, 594, 792  # rows
 
 
 def hardware():
-    d = Diagram(1340, 1010, "Everything on red-crash hangs off the Orange Pi 5B", "Dashed lines and boxes are not confirmed yet")
-    d.group(28, 112, 820, 214, "Head, on the tower dock")
-    d.box("pt", C1, R1, "Pan-tilt head", ["2x STS3215 12 V", "pan ID 11, tilt ID 12"])
-    d.box("oak", C2 - 14, R1, "OAK-D camera", ["RGB, stereo depth, IMU", "runs the can detector"])
-    d.box("audio", C3, R1, "Audio", ["ReSpeaker mic + speaker", "colors and end signal"])
-    d.box("nsb_h", C1, R2, "nerd-servo-buddy #2", ["head board, same firmware", "and driver as the arm"])
+    d = Diagram(1360, 1010, "Everything on red-crash hangs off the Orange Pi 5B", "Dashed lines and boxes are not confirmed yet")
+    d.group(C2 - 14, 112, C3 + BW + 14 - (C2 - 14), 214, "Head, on the tower dock")
+    d.box("oak", C2, R1, "OAK-D camera", ["RGB, stereo depth, IMU", "runs the can detector"])
+    d.box("pt", C3, R1, "Pan-tilt head", ["2x STS3215 12 V", "pan ID 11, tilt ID 12"])
+    d.box("audio", C1, R2, "Audio", ["ReSpeaker mic + speaker", "colors and end signal"])
     d.box("pi", C2, R2, "Orange Pi 5B", ["ROS 2 Jazzy in Docker", "perception, mission, MoveIt"], hi=True)
-    d.box("nsb_a", C3, R2, "nerd-servo-buddy #1", ["Waveshare ESP32 driver", "framed serial, about 100 Hz"])
+    d.box("nsb", C3, R2, "nerd-servo-buddy", ["Waveshare ESP32 driver", "arm and head on one bus"])
     d.box("pad", C1, R3, "8BitDo Pro 3", ["2.4 GHz USB receiver", "hold B or A to drive"])
     d.box("rc", C2, R3, "RoboClaw", ["USB, address 128", "speed PID, odometry"])
     d.box("arm", C3, R3, "SO-101 follower arm", ["6x STS3215 12 V, 1:345", "printed, bench tested"])
     d.box("bat", C1, R4, "Fused 3S battery", ["12.6 V at full charge", "VBAT, Pi buck, 12 V rail"])
     d.box("mot", C2, R4, "Two drive motors", ["drive the base", "quadrature encoders"])
 
-    ox, _ = d.side("oak", "bottom")
+    ox = C2 + BW / 2
     d.link([(ox, R1 + BH), (ox, R2)], "USB 3", (ox + 14, R1 + BH + 50))
     py = R2 + BH / 2
-    d.link([(C2, py), (C1 + BW, py)], "USB", (C1 + BW + 20, py - 12))
+    d.link([(C2, py), (C1 + BW, py)], "existing", (C1 + BW + 10, py - 12))
+    d.text(C1 + BW + 10, py + 26, "link", 19, SUB, anchor="start")
     d.link([(C2 + BW, py), (C3, py)], "USB", (C2 + BW + 26, py - 12))
-    hx = C1 + BW / 2
-    d.link([(hx, R2), (hx, R1 + BH)], "servo bus", (hx + 14, R2 - 26))
-    ax = C3 + BW / 2
-    d.link([(ax, R2 + BH), (ax, R3)], "servo bus", (ax + 14, R2 + BH + 44))
-    d.link([(C2 + BW * 0.88, R2), (C2 + BW * 0.88, 344), (C3 + BW / 2, 344), (C3 + BW / 2, R1 + BH)],
-           "existing link", (C2 + BW + 60, 334))
+    nx = C3 + BW / 2
+    d.link([(nx, R2), (nx, R1 + BH)], "servo bus", (nx + 14, R2 - 26))
+    d.link([(nx, R2 + BH), (nx, R3)], "servo bus", (nx + 14, R2 + BH + 44))
     d.link([(C1 + BW, R3 + BH / 2), (C1 + BW + 20, R3 + BH / 2), (C1 + BW + 20, R2 + BH * 0.76), (C2, R2 + BH * 0.76)],
            "USB", (C1 + BW + 12, R3 - 30), anchor="end")
     rx = C2 + BW / 2
@@ -102,11 +99,10 @@ def hardware():
            "buck", (C1 + BW + 48, R2 + BH * 0.97 - 8))
     d.link([(C1 + BW, R4 + BH * 0.7), (C1 + BW + 76, R4 + BH * 0.7), (C1 + BW + 76, R3 + BH * 0.88), (C2, R3 + BH * 0.88)],
            "VBAT", (C1 + BW + 84, R3 + BH + 50))
-    # 12 V rail: battery to the arm (bottom) and to the head servos (left margin)
+    # 12 V servo rail into the servo board, which powers the whole bus (arm and head)
     bx = C1 + BW / 2
-    d.link([(bx, R4 + BH), (bx, 970), (ax, 970), (ax, R3 + BH)], "12 V rail, direct, fused", (ax - 270, 958))
-    d.link([(C1 + 40, R4 + BH), (C1 + 40, 952), (14, 952), (14, R2 + BH / 2), (C1, R2 + BH / 2)], head_end=True)
-    d.text(24, R3 - 6, "12 V to head", 17, SUB, anchor="start")
+    d.link([(bx, R4 + BH), (bx, 970), (1336, 970), (1336, R2 + BH * 0.75), (C3 + BW, R2 + BH * 0.75)],
+           "12 V servo rail, direct, fused: powers the arm and the head", (bx + 20, 958))
     d.save("hardware-block-diagram.svg")
 
 
@@ -119,16 +115,14 @@ def control():
     d.box("audio", 946, r1, "Audio", ["ReSpeaker mic + speaker", "colors and end signal"])
     d.box("perc", 42, r2, "Perception", ["can + bin detection", "floor position, color check"])
     d.box("nav", 494, r2, "Navigation", ["odometry pose", "drive to approach pose"])
-    d.box("manip", 946, r2, "Manipulation", ["scripted pick and drop", "MoveIt for planning"])
+    d.box("manip", 946, r2, "Manipulation", ["pick and drop, aim the head", "MoveIt for planning"])
     w4 = 284
     xs = [42, 368, 693, 1018]
     d.box("oak", xs[0], r3, "OAK-D node", ["depthai-ros", "detector on chip"], w=w4)
-    d.box("pt", xs[1], r3, "Pan-tilt node", ["nerd-servo-buddy driver", "same as the arm"], w=w4)
     d.box("rc", xs[2], r3, "RoboClaw driver", ["ros2_roboclaw_driver", "odom from encoders"], w=w4)
-    d.box("so", xs[3], r3, "so-arm plugin", ["ros2_control", "about 100 Hz"], w=w4)
-    d.box("esp_h", xs[1], r4, "ESP32 firmware", ["head board", "link-loss hold"], w=w4)
+    d.box("so", xs[3], r3, "Servo bus plugin", ["ros2_control, arm + head", "about 100 Hz"], w=w4)
     d.box("joy", xs[2], r4, "Joystick teleop", ["8BitDo Pro 3", "teleop_twist_joy"], w=w4)
-    d.box("esp_a", xs[3], r4, "ESP32 firmware", ["arm board", "link-loss hold"], w=w4)
+    d.box("esp", xs[3], r4, "ESP32 firmware", ["nerd-servo-buddy", "link-loss hold"], w=w4)
 
     d.link([(42 + BW, r1 + 64), (494, r1 + 64)])
     d.link([(494 + BW, r1 + 64), (946, r1 + 64)], "say", (494 + BW + 36, r1 + 52))
@@ -137,16 +131,12 @@ def control():
     d.link([(42 + BW, r2 + 84), (494, r2 + 84)], "can pose", (42 + BW + 8, r2 + 74))
     d.link([(494 + BW / 2, r1 + BH), (494 + BW / 2, r2)], "goal pose", (494 + BW / 2 + 14, r2 - 24))
     d.link([(494 + BW * 0.8, r1 + BH), (494 + BW * 0.8, r1 + BH + 50), (946 + BW / 2, r1 + BH + 50), (946 + BW / 2, r2)],
-           "pick or drop", (946 + BW / 2 - 194, r1 + BH + 38))
+           "pick, drop, look", (946 + BW / 2 - 236, r1 + BH + 38))
     d.link([(xs[0] + w4 / 2, r3), (xs[0] + w4 / 2, r2 + BH)], "detections", (xs[0] + w4 / 2 + 14, r3 - 42))
-    d.link([(42 + BW * 0.88, r2 + BH), (42 + BW * 0.88, r2 + BH + 50), (xs[1] + w4 / 2, r2 + BH + 50), (xs[1] + w4 / 2, r3)],
-           "aim head", (42 + BW * 0.88 + 34, r2 + BH + 38))
     d.link([(xs[2] + w4 / 2, r3), (xs[2] + w4 / 2, r2 + BH)], "cmd_vel, odom", (xs[2] + w4 / 2 + 14, r3 - 42),
            head_start=True)
-    d.link([(xs[3] + w4 / 2, r3), (xs[3] + w4 / 2, r2 + BH)], "joints", (xs[3] + w4 / 2 - 14, r3 - 42), head_start=True,
-           anchor="end")
-    d.link([(xs[1] + w4 / 2, r3 + BH), (xs[1] + w4 / 2, r4)], "USB serial", (xs[1] + w4 / 2 + 14, r3 + BH + 52),
-           head_start=True)
+    d.link([(xs[3] + w4 / 2, r3), (xs[3] + w4 / 2, r2 + BH)], "arm + head joints", (xs[3] + w4 / 2 - 14, r3 - 42),
+           head_start=True, anchor="end")
     d.link([(xs[2] + w4 / 2, r4), (xs[2] + w4 / 2, r3 + BH)], "cmd_vel", (xs[2] + w4 / 2 + 14, r3 + BH + 52))
     d.link([(xs[3] + w4 / 2, r3 + BH), (xs[3] + w4 / 2, r4)], "USB serial", (xs[3] + w4 / 2 - 14, r3 + BH + 52),
            head_start=True, anchor="end")

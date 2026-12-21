@@ -22,13 +22,13 @@ red-crash is a working robot, so this is a set of mods, not a new build. Each pi
 
 ### 1. Pan-tilt camera (bench, next)
 
-Decided Dec 15: the pan-tilt moves from the LewanSoul servos on the BusLinker to STS3215 servos on a second nerd-servo-buddy board, with the same firmware and ROS 2 driver as the arm. 12 V STS3215s and a second ESP32 servo driver board are on order.
+Decided Dec 15: the pan-tilt moves from the LewanSoul servos on the BusLinker to STS3215 servos on the arm's nerd-servo-buddy board and bus (Dec 20: one board, not two), with the same firmware and ROS 2 driver. 12 V STS3215s and a second ESP32 servo driver board are on order.
 
 - [ ] Bench tests now with the two 7.4 V STS3215s on a 7.4 V supply and the current servo-buddy board.
 - [x] Design a pan-tilt around the STS3215 form factor (Dec 15): [pan-tilt-design.md](pan-tilt-design.md), CAD in `cad/pan-tilt/`.
 - [ ] Buy the parts for it: 6806ZZ bearing, 90° side-exit USB-C cable, 30–40 cm 5264 servo cable, M2/M3 screws (list in the design note).
 - [ ] Print it and fit-test with the 7.4 V servos; tune `fitL`, `fitW`, `bearingBore` and `lipGap` (list in the design note).
-- [ ] When the order arrives: flash servo-buddy on the second board, set the pan and tilt servo IDs, and switch to the 12 V servos on the 3S rail.
+- [ ] Put the pan and tilt servos (IDs 11 and 12) on the arm's servo bus and switch to the 12 V servos on the 3S rail.
 - [ ] Mount the OAK-D on the new pan-tilt.
 - [ ] Bring the pan and tilt joints up through the servo-buddy ROS 2 driver: position commands with readback.
 - [ ] Publish pan and tilt joint states with a small URDF for the head, so the camera's frame follows the head in TF.

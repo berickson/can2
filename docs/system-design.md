@@ -24,14 +24,14 @@ Design rules that follow from this:
 
 ## Hardware block diagram
 
-The Orange Pi 5B runs ROS 2 and everything above the servo level; each nerd-servo-buddy ESP32 board (one for the arm, one for the pan-tilt head) only runs its servo bus loop and link-loss failsafe.
+The Orange Pi 5B runs ROS 2 and everything above the servo level; the one nerd-servo-buddy ESP32 board drives the arm and the pan-tilt head on a single servo bus and only runs the servo loop and its link-loss failsafe.
 
 ![red-crash hardware block diagram](images/hardware-block-diagram.svg)
 
 Three physical points shape the rest of the design:
 
 - **Arm mount (decided Dec 16):** off to one side, the left for now, so the camera's view ahead stays clear. The robot drives up so the can sits in the gap between the front beams, close to both the camera and the arm. This fits the shoulder's 220 degree pan range, and the reach figures under Open questions say how high the deck can be.
-- **Head:** the OAK-D rides a new pan-tilt built around two 12 V STS3215 servos, run from a second nerd-servo-buddy board with the same firmware and ROS 2 driver as the arm (decided Dec 15; this replaced the LewanSoul pan-tilt on the BusLinker). Pan is servo ID 11, tilt ID 12, and the head mounts on the goBILDA tower through a dovetail dock (cad/dock/). It mounts above the arm so it can look over the arm at the can and tilt down to watch the grasp. The stereo camera gimbal stays off red-crash.
+- **Head:** the OAK-D rides a new pan-tilt built around two 12 V STS3215 servos, on the same nerd-servo-buddy board and servo bus as the arm (decided Dec 15 to replace the LewanSoul pan-tilt on the BusLinker; Dec 20: one board for arm and head, not two). Pan is servo ID 11, tilt ID 12, and the head mounts on the goBILDA tower through a dovetail dock (cad/dock/). It mounts above the arm so it can look over the arm at the can and tilt down to watch the grasp. The stereo camera gimbal stays off red-crash.
 - **Arm power:** the arm's 12 V rail runs direct from the fused 3S battery. A full pack is 12.6 V, which you've confirmed the 12 V servos handle.
 
 The rest of the base comes from the red-crash repo (jazzy branch, last commit Oct 31): a RoboClaw on USB drives the two motors with quadrature encoders and publishes odometry, the OAK-D's built-in IMU is switched on, audio is a ReSpeaker mic and speaker, and an 8BitDo Pro 3 controller drives the robot through its 2.4 GHz USB receiver. red-crash has no lidar.
@@ -108,5 +108,5 @@ These are the facts the diagrams leave dashed or assume. Each piece comes up on 
 - [x] **Pi and RoboClaw power:** done. The Orange Pi 5B runs from a buck converter off the 3S pack, and the RoboClaw's motor power is fused VBAT.
 - [ ] **Finding the trash can:** the robot uses the real can in the corner, never one it carries. Find it by an AprilTag, a color band or its known corner position.
 - [ ] **Kill switch on the robot:** low priority; the 8BitDo covers it for now.
-- [x] **Pan-tilt servos and driver:** decided Dec 15. The pan-tilt moves to STS3215 servos on a second nerd-servo-buddy board, so it uses the same firmware and ROS 2 driver as the arm, and the LewanSoul bus-servo node no longer needs porting. Brian is designing a pan-tilt around the STS3215 form factor. 12 V STS3215s and a second ESP32 servo driver board are on order; his two 7.4 V STS3215s (on a 7.4 V supply) cover bench tests until they arrive.
+- [x] **Pan-tilt servos and driver:** decided Dec 15. The pan-tilt moves to STS3215 servos on the arm's nerd-servo-buddy board and bus (Dec 20: one board, not a second one), so it uses the same firmware and ROS 2 driver as the arm, and the LewanSoul bus-servo node no longer needs porting. Brian is designing a pan-tilt around the STS3215 form factor. 12 V STS3215s and a second ESP32 servo driver board are on order; his two 7.4 V STS3215s (on a 7.4 V supply) cover bench tests until they arrive.
 - [ ] **Base wheels:** keep the two-wheel drive or move to omni wheels. Settle before the arm mount, since the mount depends on the base.

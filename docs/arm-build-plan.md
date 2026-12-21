@@ -48,7 +48,7 @@ red-crash already has the base, compute, camera and audio the contest needs, run
 | Motor controller | RoboClaw on USB with quadrature encoders | Drive, with encoder odometry |
 | Computer | Orange Pi 5B | ROS 2, arm control, mission logic |
 | Camera | OAK-D with its IMU switched on | Can and bin detection; IMU for turning |
-| Head | New pan-tilt to be designed around STS3215 servos, run by a second nerd-servo-buddy board (decided Dec 15; replaces the LewanSoul pan-tilt on the BusLinker) | Aims the OAK-D over the arm and down at the grasp |
+| Head | New pan-tilt to be designed around STS3215 servos, on the same nerd-servo-buddy board and bus as the arm (decided Dec 15, one board since Dec 20; replaces the LewanSoul pan-tilt on the BusLinker) | Aims the OAK-D over the arm and down at the grasp |
 | Audio | ReSpeaker mic and speaker, Piper text-to-speech (offline) | Color calls and the end signal |
 | Controller | 8BitDo Pro 3 on its 2.4 GHz USB receiver | Teleop, and the kill switch |
 | Power | Fused 3S pack; the arm's 12 V servos run straight from it (fine at 12.6 V) | Arm and drive |
