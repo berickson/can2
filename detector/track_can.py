@@ -1,6 +1,9 @@
 """Point the pan-tilt head at a can: detector on the OAK-D, head over nerd-servo-buddy, TF from the URDF.
 
-    ~/can_data/.venv/bin/python detector/track_can.py [--blob path.blob] [--max-speed 60] [--depth]
+    ~/can_data/.venv/bin/python detector/track_can.py [--blob path.blob] [--max-speed 60] [--depth] [--no-browser]
+
+The view opens in a browser window (detector/webview.py; --no-browser prints the URL for another machine). Press q
+in it, or close it, to quit; Ctrl-C works too.
 
 --depth also runs stereo depth and labels each can with stereo/PnP depth on its front face (see depth_check.py),
 and CORRECTS the PnP distance with it (outline, rig position and range use the stereo scale; PnP keeps the pose).
@@ -17,8 +20,9 @@ servo readback history), so the ~140 ms network latency doesn't make it overshoo
 through the URDF to base_footprint (the surface the rig stands on): a can standing on that surface should read
 z ~ 0, which checks the URDF heights and the calibration together.
 
-Keys: t track on/off | space stop here | c centre (pan 0, tilt -20) | v look straight down | arrows jog 5 deg
-      q quit | s save | k keypoint ids | o outline | w weak boxes | h help
+Keys (in the viewer, also as buttons): t track on/off | space stop here | c centre (pan 0, tilt -20) |
+      v look straight down | arrows jog 5 deg | q quit | s save | k keypoint ids | o outline | w weak boxes |
+      h hide/show the buttons
 """
 import argparse
 import json
@@ -38,10 +42,12 @@ from can_geometry import can_outline, pnp_pose  # noqa: E402
 from head import Head, Kinematics  # noqa: E402
 from live_oak import draw, text, to_json  # noqa: E402
 from live_oak_nn import DEFAULT_BLOB, H, W, decode, make_pipeline, nn_output  # noqa: E402
+from webview import KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_UP, WebView, add_args  # noqa: E402
 
-HELP = ["t track on/off   space stop   c centre   v straight down   arrows jog 5 deg",
-        "q quit   s save   k keypoint ids   o outline   w weak boxes   h hide help"]
-KEY_LEFT, KEY_UP, KEY_RIGHT, KEY_DOWN = 65361, 65362, 65363, 65364  # cv2.waitKeyEx codes on Linux/GTK
+BUTTONS = [("t", "track on/off"), (" ", "stop here"), ("c", "centre"), ("v", "straight down"),
+           ("ArrowLeft", "jog left 5 deg"), ("ArrowRight", "jog right"), ("ArrowUp", "jog up"),
+           ("ArrowDown", "jog down"), ("s", "save"), ("k", "keypoint ids"), ("o", "outline"),
+           ("w", "weak boxes"), ("h", "hide buttons"), ("q", "quit")]
 
 
 def main():
@@ -56,6 +62,7 @@ def main():
     ap.add_argument("--lost", type=float, default=1.5, help="s without the can before it stops and holds")
     ap.add_argument("--depth", action="store_true", help="add stereo depth and the stereo/PnP scale check")
     ap.add_argument("--save-dir", default=None, help="default ~/can_data/real/track (depth_check with --depth)")
+    add_args(ap)
     a = ap.parse_args()
     save = Path(a.save_dir or Path.home() / "can_data/real" / ("depth_check" if a.depth else "track"))
     save.mkdir(parents=True, exist_ok=True)
@@ -71,48 +78,58 @@ def main():
     kin = Kinematics()
 
     with Head(max_speed=math.radians(a.max_speed)) as head, \
-            dai.Device(pipeline) as dev:
+            dai.Device(pipeline) as dev, \
+            WebView.from_args("depth check" if a.depth else "track can", a, buttons=BUTTONS) as view:
         K = np.array(dev.readCalibration().getCameraIntrinsics(dai.CameraBoardSocket.CAM_A, W, H))
         Kinv = np.linalg.inv(K)
-        q_isp = dev.getOutputQueue("isp", maxSize=8, blocking=False)
-        q_nn = dev.getOutputQueue("nn", maxSize=4, blocking=False)
-        q_d = dev.getOutputQueue("depth", maxSize=8, blocking=False) if a.depth else None
+        # small non-blocking host queues, drained every loop: the newest message wins, nothing piles up
+        q_isp = dev.getOutputQueue("isp", maxSize=4, blocking=False)  # a few, to find the frame an nn result is from
+        q_nn = dev.getOutputQueue("nn", maxSize=1, blocking=False)
+        q_d = dev.getOutputQueue("depth", maxSize=2, blocking=False) if a.depth else None
         q_ctl = dev.getInputQueue("control")
         lens_now, lens_sent_t, focus_d = (a.focus if a.focus is not None else 129), 0.0, None
         depths, ratio_hist, depth = deque(maxlen=10), {}, None
         frames, nn_times, lat = {}, deque(maxlen=30), 0.0
-        show_ids, show_outline, show_weak, show_help = False, True, True, True
+        show_ids, show_outline, show_weak, want_save = False, True, True, False
         tracking, last_seen, locked = False, 0.0, None  # locked: base-frame aim direction of the tracked can
-        cans, vis_frame, tracked = [], None, None
+        cans, vis_frame, vis_t, tracked = [], None, 0.0, None
         log_path = save / "track_log.csv"
         log = open(log_path, "a")
         log.write("# t_cap,pan,tilt,box_cx,box_cy,box_w,box_h,conf,pose,n_strong,aim_xyz,pan_target,tilt_target,moved\n")
         print("logging tracking to", log_path)
-        win = "track can"
-        cv2.namedWindow(win, cv2.WINDOW_NORMAL); cv2.resizeWindow(win, W, H)
+        stall_t = 0.0
         while True:
+            tm = [("start", time.monotonic())]  # stall diagnosis: section timestamps
             for m in q_isp.tryGetAll():
                 frames[m.getSequenceNum()] = m
             if q_d is not None:
                 for m in q_d.tryGetAll():
                     depths.append((m.getTimestamp().total_seconds(), m.getFrame()))
             got = False
-            for m in q_nn.tryGetAll():
+            nn_msgs = q_nn.tryGetAll()
+            for _ in nn_msgs:
+                nn_times.append(time.monotonic())
+            if nn_msgs:  # only the newest result matters; older ones are already stale
+                m = nn_msgs[-1]
                 seq = m.getSequenceNum()
                 cans = decode(nn_output(m), a.conf)
                 t_cap = m.getTimestamp().total_seconds()  # depthai syncs this to the host's monotonic clock
-                nn_times.append(time.monotonic())
                 lat = (time.monotonic() - t_cap) * 1000
-                if seq in frames:
-                    vis_frame = frames[seq].getCvFrame()
+                # the frame the result came from; if it was dropped (queues keep only the newest), the
+                # nearest one we have, so the view never sticks on an old image
+                s_vis = seq if seq in frames else (min(frames, key=lambda s: abs(s - seq)) if frames else None)
+                if s_vis is not None:
+                    vis_frame = frames[s_vis].getCvFrame()
+                    vis_t = frames[s_vis].getTimestamp().total_seconds()
                     depth = min(depths, key=lambda d: abs(d[0] - t_cap))[1] if depths else None
                 got = True
-                for s in [s for s in frames if s <= seq]:
+                for s in [s for s in frames if s <= max(seq, s_vis if s_vis is not None else seq)]:
                     del frames[s]
-            if len(frames) > 30:
-                for s in sorted(frames)[:-30]:
+            if len(frames) > 5:
+                for s in sorted(frames)[:-5]:
                     del frames[s]
 
+            tm.append(("queues", time.monotonic()))
             if got:
                 q_cap = head.joints_at(t_cap)
                 T = kin.fk(q_cap)
@@ -184,6 +201,7 @@ def main():
                     head.set_target(**head.joints())  # lost it: stop where we are
                     locked = None
 
+            tm.append(("track", time.monotonic()))
             if got and focus_fit:
                 if tracked is not None and "tvec_used" in tracked:
                     R, _ = cv2.Rodrigues(tracked["rvec"])
@@ -197,8 +215,10 @@ def main():
                     ctl = dai.CameraControl(); ctl.setManualFocus(lens); q_ctl.send(ctl)
                     lens_now, lens_sent_t = lens, time.monotonic()
 
+            tm.append(("focus", time.monotonic()))
             if vis_frame is None or not got:
-                k = cv2.waitKeyEx(5)
+                k = view.wait_key(0.005)
+                want_save |= k == ord("s")  # s between frames: save the next one
             else:
                 strong = [c for c in cans if not c.get("weak")]
                 vis = vis_frame.copy()
@@ -231,20 +251,25 @@ def main():
                 q = head.joints()
                 nn_fps = (len(nn_times) - 1) / (nn_times[-1] - nn_times[0]) if len(nn_times) > 1 else 0.0
                 tl = head.load.get("tilt", 0)
-                hud = "%s  pan %+.1f  tilt %+.1f (load %d%%, sag corr %+.1f)  %s  nn %.1f fps  latency %.0f ms%s" % (
-                    "TRACKING" if tracking else "HOLDING", math.degrees(q["pan"]), math.degrees(q["tilt"]), abs(tl) // 10,
-                    math.degrees(head.offset.get("tilt", 0.0)),
-                    ("focus %.2f m (lens %d)" % (focus_d, lens_now)) if focus_fit and focus_d else "lens %d" % lens_now,
-                    nn_fps, lat, "  [%s]" % head.error if head.error else "")
+                mode = "TRACKING" if tracking else "HOLDING"
                 if abs(tl) > 500:
                     text(vis, "TILT LOAD %d%%: against the stop? jog up" % (abs(tl) // 10), (10, H - 44), 0.8, (0, 0, 255), 2)
-                text(vis, hud, (10, H - 12), 0.7, (0, 255, 0) if tracking else (0, 255, 255), 2)
-                if show_help:
-                    for hi, t in enumerate(HELP):
-                        text(vis, t, (10, 24 + 22 * hi), 0.6, (255, 255, 255))
-                cv2.imshow(win, vis)
-                k = cv2.waitKeyEx(1)
-                if k == ord("s"):
+                text(vis, mode, (10, H - 12), 0.7, (0, 255, 0) if tracking else (0, 255, 255), 2)
+                view.status({
+                    "mode": mode, "pan": "%+.1f deg" % math.degrees(q["pan"]), "tilt": "%+.1f deg" % math.degrees(q["tilt"]),
+                    "tilt load": "%d%%%s" % (abs(tl) // 10, "  AGAINST THE STOP? jog up" if abs(tl) > 500 else ""),
+                    "sag corr": "%+.1f deg" % math.degrees(head.offset.get("tilt", 0.0)),
+                    "focus": ("%.2f m (lens %d)" % (focus_d, lens_now)) if focus_fit and focus_d else "lens %d" % lens_now,
+                    "nn": "%.1f fps" % nn_fps, "latency": "%.0f ms" % lat,
+                    "img age": "%.0f ms" % ((time.monotonic() - vis_t) * 1000),
+                    "cans": "%d (+%d weak)" % (len(strong), len(cans) - len(strong)),
+                    "head error": head.error or "-"})
+                tm.append(("draw", time.monotonic()))
+                view.show(vis)
+                tm.append(("show", time.monotonic()))
+                k = view.poll_key()
+                if k == ord("s") or want_save:
+                    want_save = False
                     stem = time.strftime("%Y%m%d_%H%M%S")
                     cv2.imwrite(str(save / f"{stem}.jpg"), vis_frame, [cv2.IMWRITE_JPEG_QUALITY, 95])
                     cv2.imwrite(str(save / f"{stem}_det.jpg"), vis, [cv2.IMWRITE_JPEG_QUALITY, 85])
@@ -254,7 +279,12 @@ def main():
                         np.save(save / f"{stem}_depth.npy", depth)
                     print("saved", stem, ["%.3f" % c["ratio"] for c in cans if "ratio" in c])
 
-            if k == ord("q") or cv2.getWindowProperty(win, cv2.WND_PROP_VISIBLE) < 1:
+            tm.append(("waitkey", time.monotonic()))
+            if tm[-1][1] - tm[0][1] > 0.25 and tm[-1][1] - stall_t > 1.0:  # say where a slow loop spent its time
+                stall_t = tm[-1][1]
+                print("slow loop %.0f ms:" % ((tm[-1][1] - tm[0][1]) * 1000),
+                      "  ".join("%s %.0f" % (n, (t - tp) * 1000) for (n, t), (_, tp) in zip(tm[1:], tm)), flush=True)
+            if k == ord("q") or view.closed:
                 break
             if k == ord("t"):
                 tracking = not tracking
@@ -276,8 +306,7 @@ def main():
                 head.set_target(pan=tq["pan"] + step * ((k == KEY_LEFT) - (k == KEY_RIGHT)),
                                 tilt=tq["tilt"] + step * ((k == KEY_UP) - (k == KEY_DOWN)))
             show_ids ^= k == ord("k"); show_outline ^= k == ord("o")
-            show_weak ^= k == ord("w"); show_help ^= k == ord("h")
-    cv2.destroyAllWindows()
+            show_weak ^= k == ord("w")
     print("stopped commanding; the failsafe holds the head. `python head/host_link.py /dev/ttyUSB0 release` frees it")
 
 

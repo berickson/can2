@@ -1,8 +1,10 @@
 """Turn a real can into a flat label texture for the sim (1024 x 512, like detector/sim/make_textures.py).
 
-    ~/can_data/.venv/bin/python detector/label_capture.py record NAME   # OAK-D + head; turn the can in place
+    ~/can_data/.venv/bin/python detector/label_capture.py record NAME [--no-browser]  # OAK-D + head; turn the can
     ~/can_data/.venv/bin/python detector/label_capture.py unwrap NAME   # -> ~/can_data/textures/label_real/NAME.png
     ~/can_data/.venv/bin/python detector/label_capture.py selftest      # synthetic check of the unwrap
+
+record opens its view in a browser window (detector/webview.py); q in it, or closing it, quits.
 
 record with the turntable (servo ID 13 on the head's bus, optional joint in head/calibration.yaml): put the can
 on the platter, press s. It steps 5 deg at a time over ~350 deg and saves one settled frame per stop, with the
@@ -301,15 +303,18 @@ def selftest():
 
 
 # ------------------------------------------------------------------ record / unwrap real frames
-def record(name):
+def record(name, open_browser=True):
     import depthai as dai
     from head import Head, Kinematics
     from live_oak_nn import DEFAULT_BLOB, H, W, decode, make_pipeline
     from live_oak import text
+    from webview import WebView
     d = ROOT / name
     d.mkdir(parents=True, exist_ok=True)
     kin = Kinematics()
-    with Head() as head, dai.Device(make_pipeline(str(DEFAULT_BLOB), 15, 2, 129, control=True)) as dev:
+    with Head() as head, dai.Device(make_pipeline(str(DEFAULT_BLOB), 15, 2, 129, control=True)) as dev, \
+            WebView("label capture: " + name, open_browser=open_browser,
+                    buttons=[("r", "record by hand / stop"), ("s", "turntable scan"), ("q", "quit")]) as view:
         K = np.array(dev.readCalibration().getCameraIntrinsics(dai.CameraBoardSocket.CAM_A, W, H))
         q_isp = dev.getOutputQueue("isp", maxSize=8, blocking=False)
         q_nn = dev.getOutputQueue("nn", maxSize=4, blocking=False)
@@ -323,8 +328,6 @@ def record(name):
         has_tt = "turntable" in head.ids
         scan, scan_i, settled_at = None, 0, None
         step = math.radians(5)
-        win = "label capture: r record/stop, q quit"
-        cv2.namedWindow(win, cv2.WINDOW_NORMAL); cv2.resizeWindow(win, W, H)
         while True:
             for m in q_isp.tryGetAll():
                 frames[m.getSequenceNum()] = m
@@ -379,9 +382,12 @@ def record(name):
                     ("RECORDING %d frames - turn the can by its lid" % n) if rec else
                     "r: record by hand   %sq: quit   (%d saved)" % ("s: turntable scan   " if has_tt else "", n))
                 text(vis, msg, (10, 30), 0.8, (0, 0, 255) if (rec or scan is not None) else (0, 255, 255), 2)
-                cv2.imshow(win, vis)
-            k = cv2.waitKey(5) & 0xFF
-            if k == ord("q") or cv2.getWindowProperty(win, cv2.WND_PROP_VISIBLE) < 1:
+                view.show(vis)
+                view.status({"frames saved": n, "recording": "yes" if rec else "no", "lens": lens_now,
+                             "turntable": ("scan %d/%d" % (scan_i, len(scan))) if scan is not None else
+                             ("ready" if has_tt else "not configured")})
+            k = view.wait_key(0.005)
+            if k == ord("q") or view.closed:
                 break
             if k == ord("r"):
                 rec = not rec
@@ -389,7 +395,6 @@ def record(name):
                 scan = list(np.arange(-math.radians(175), math.radians(175) + 1e-6, step))  # 71 stops, ~350 deg
                 scan_i, settled_at = 0, None
                 head.set_target(turntable=scan[0])
-    cv2.destroyAllWindows()
     print(f"saved {n} frames to {d}")
 
 
@@ -421,7 +426,7 @@ def unwrap_saved(name):
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "selftest"
     if cmd == "record":
-        record(sys.argv[2])
+        record(sys.argv[2], open_browser="--no-browser" not in sys.argv)
     elif cmd == "unwrap":
         unwrap_saved(sys.argv[2])
     else:

@@ -39,7 +39,9 @@ def add_stereo(p):
     st.setDepthAlign(dai.CameraBoardSocket.CAM_A)
     st.setOutputSize(W // 2, H // 2)  # 640x360: at 1280x720 the network drops from 15 to ~10.6 fps
     left.out.link(st.left); right.out.link(st.right)
-    x = p.create(dai.node.XLinkOut); x.setStreamName("depth"); st.depth.link(x.input)
+    x = p.create(dai.node.XLinkOut); x.setStreamName("depth")
+    x.input.setBlocking(False); x.input.setQueueSize(1)  # newest depth wins, no device-side backlog
+    st.depth.link(x.input)
 
 
 def stereo_ratio(K, depth, rvec, tvec, img=None):

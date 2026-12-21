@@ -1,6 +1,6 @@
 """Live can detector running ON the OAK-D (Myriad X); the host only decodes the output and draws.
 
-    python detector/live_oak_nn.py [--blob path.blob] [--fps 15] [--threads 2]
+    python detector/live_oak_nn.py [--blob path.blob] [--fps 15] [--threads 2] [--no-browser]
 
 Default blob: n640_v2 (YOLO11n-pose, 640, sweep-blur trained), 15 fps on the original OAK-D, ~140 ms latency.
 The m1280_v2 blob also runs (best_640x384_6shave.blob next to its weights) but only at < 4 fps. The camera gives 1280x720
@@ -9,9 +9,11 @@ Output (1, 6 + 3K, 5040): rows 0-3 box cx, cy, w, h in input px; 4-5 class score
 sigmoid); then K keypoints as x, y, visibility (already sigmoid). K = 8 for the v2 blobs (30 rows) and 9 from v3 on
 (33 rows; point 8 = lid centre); decode() reads K from the row count, so both kinds of blob work. NMS runs on the host.
 
-The HUD shows the network's rate on the device (nn fps) and the latency from capture to decoded result.
+The view opens in a browser window (detector/webview.py); its side panel shows the network's rate on the device
+(nn fps) and the latency from capture to decoded result.
 
-Keys: q quit | s save | k keypoint ids | o can outline | w weak boxes | h help
+Keys (in the viewer, also as buttons): q quit (or close the window) | s save | k keypoint ids | o can outline |
+      w weak boxes | h hide/show the buttons
 """
 import argparse
 import json
@@ -27,12 +29,14 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from can_geometry import can_outline, pnp_pose  # noqa: E402
 from live_oak import draw, text, to_json  # noqa: E402
+from webview import WebView, add_args  # noqa: E402
 
 W, H = 1280, 720
 NW, NH, PAD = 640, 384, 12  # network input; the 640x360 preview is padded by 12 px top and bottom
 SCALE = W / NW
 DEFAULT_BLOB = Path.home() / "can_data/runs/n640_v2/weights/best_640x384_6shave.blob"  # YOLO11n-pose, sweep-blur trained
-HELP = ["q quit   s save   k keypoint ids   o can outline   w weak (gray) boxes   h hide this help"]
+BUTTONS = [("s", "save"), ("k", "keypoint ids"), ("o", "can outline"), ("w", "weak (gray) boxes"),
+           ("h", "hide buttons"), ("q", "quit")]
 N_ANCHORS = sum((NW // s) * (NH // s) for s in (8, 16, 32))  # 5040 at 640x384
 
 
@@ -65,6 +69,8 @@ def make_pipeline(blob, fps, threads, lens, control=False):
         manip.initialConfig.setResizeThumbnail(NW, NH, 114, 114, 114)  # letterbox 640x360 -> 640x384
         manip.initialConfig.setFrameType(dai.ImgFrame.Type.BGR888p)
         manip.setMaxOutputFrameSize(NW * NH * 3)
+        manip.inputImage.setBlocking(False)  # newest frame wins: never queue old frames on the device
+        manip.inputImage.setQueueSize(1)
         cam.preview.link(manip.inputImage)
 
         nn = p.create(dai.node.NeuralNetwork)
@@ -77,6 +83,8 @@ def make_pipeline(blob, fps, threads, lens, control=False):
     for name, src in outs:
         x = p.create(dai.node.XLinkOut)
         x.setStreamName(name)
+        x.input.setBlocking(False)  # default is blocking, 8 deep: a slow USB link or host then shows stale frames
+        x.input.setQueueSize(1)
         src.link(x.input)
     return p
 
@@ -118,19 +126,19 @@ def main():
     ap.add_argument("--min-conf", type=float, default=0.6)
     ap.add_argument("--focus", type=int, default=129)
     ap.add_argument("--save-dir", default=str(Path.home() / "can_data/real/oak_nn"))
+    add_args(ap)
     a = ap.parse_args()
     save = Path(a.save_dir); save.mkdir(parents=True, exist_ok=True)
 
-    with dai.Device(make_pipeline(a.blob, a.fps, a.threads, a.focus)) as dev:
+    with dai.Device(make_pipeline(a.blob, a.fps, a.threads, a.focus)) as dev, \
+            WebView.from_args("can detector on the OAK-D", a, buttons=BUTTONS) as view:
         K = np.array(dev.readCalibration().getCameraIntrinsics(dai.CameraBoardSocket.CAM_A, W, H))
         q_isp = dev.getOutputQueue("isp", maxSize=8, blocking=False)
         q_nn = dev.getOutputQueue("nn", maxSize=4, blocking=False)
         frames = {}  # isp frames by sequence number, waiting for their network result
         nn_times, lat = deque(maxlen=30), 0.0
-        show_ids, show_outline, show_weak, show_help = False, True, True, True
+        show_ids, show_outline, show_weak = False, True, True
         cans, vis_frame = [], None
-        win = "can detector on the OAK-D"
-        cv2.namedWindow(win, cv2.WINDOW_NORMAL); cv2.resizeWindow(win, W, H)
         print("blob", a.blob)
         while True:
             for m in q_isp.tryGetAll():
@@ -149,9 +157,9 @@ def main():
             if len(frames) > 30:  # network fell far behind; drop the oldest frames
                 for s in sorted(frames)[:-30]:
                     del frames[s]
-            if not got:
-                k = cv2.waitKey(5) & 0xFF
-                if k == ord("q"):
+            if not got:  # keys wait in the viewer's queue until the next frame; q also sets view.closed
+                time.sleep(0.005)
+                if view.closed:
                     break
                 continue
             if vis_frame is None:
@@ -174,16 +182,11 @@ def main():
                         text(vis, "weak %.2f" % c["conf"], (max(x0, 0), max(y0 - 6, 14)), 0.5, (190, 190, 190))
             draw(vis, strong, K, show_ids, show_outline)
             nn_fps = (len(nn_times) - 1) / (nn_times[-1] - nn_times[0]) if len(nn_times) > 1 else 0.0
-            hud = "ON-DEVICE %s  nn %.1f fps  latency %.0f ms  %d cans%s" % (
-                Path(a.blob).parent.parent.name, nn_fps, lat, len(strong),
-                " (+%d weak)" % (len(cans) - len(strong)) if len(cans) > len(strong) else "")
-            text(vis, hud, (10, H - 12), 0.7, (0, 255, 255), 2)
-            if show_help:
-                for hi, t in enumerate(HELP):
-                    text(vis, t, (10, 24 + 22 * hi), 0.6, (255, 255, 255))
-            cv2.imshow(win, vis)
-            k = cv2.waitKey(1) & 0xFF
-            if k == ord("q") or cv2.getWindowProperty(win, cv2.WND_PROP_VISIBLE) < 1:
+            view.status({"model": "ON-DEVICE " + Path(a.blob).parent.parent.name, "nn": "%.1f fps" % nn_fps,
+                         "latency": "%.0f ms" % lat, "cans": "%d (+%d weak)" % (len(strong), len(cans) - len(strong))})
+            view.show(vis)
+            k = view.poll_key()
+            if k == ord("q") or view.closed:
                 break
             if k == ord("s"):
                 stem = time.strftime("%Y%m%d_%H%M%S")
@@ -192,8 +195,7 @@ def main():
                 (save / f"{stem}.json").write_text(json.dumps({"blob": a.blob, "cans": cans}, default=to_json))
                 print("saved", stem)
             show_ids ^= k == ord("k"); show_outline ^= k == ord("o")
-            show_weak ^= k == ord("w"); show_help ^= k == ord("h")
-    cv2.destroyAllWindows()
+            show_weak ^= k == ord("w")
 
 
 if __name__ == "__main__":

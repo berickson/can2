@@ -1,6 +1,8 @@
 """Live can detector on an OAK-D used as a webcam (host-side inference on the GPU).
 
-    python detector/live_oak.py [--model m1280|n640|path.pt] [--save-dir ~/can_data/real/oak_live]
+    python detector/live_oak.py [--model m1280|n640|path.pt] [--save-dir ~/can_data/real/oak_live] [--no-browser]
+
+The view opens in a browser window (detector/webview.py; --no-browser prints the URL). q in it, or closing it, quits.
 
 Reads the RGB intrinsics from the camera's EEPROM (printed and saved to intrinsics.json in --save-dir),
 streams 1280x720, and runs detector + attribute net on each frame.
@@ -9,7 +11,7 @@ The camera is handheld, so there is no camera pose: the distance shown for stand
 PnP on the 8 rim keypoints (camera to can base centre, assumes a 66 mm can). Every full can also
 shows a rough range from its box width (fx * 66 mm / pixels), which works even when keypoints do not.
 
-Keys (also listed on the image; h hides them):  q quit | s save frame (raw + annotated) | a toggle auto-save every 2 s | m switch model | k keypoint ids | w gray boxes for weak detections (below --min-conf)
+Keys (in the viewer, also as buttons; h hides the buttons):  q quit | s save frame (raw + annotated) | a toggle auto-save every 2 s | m switch model | k keypoint ids | w gray boxes for weak detections (below --min-conf)
        o  toggle the virtual can outline (projected from the PnP pose; green = good fit, orange = > 3 px)
        1 / 2 / 3  save a frame tagged as a measured 0.5 / 1.0 / 2.0 m (camera lens to can center)
        , / .  lens position -/+ 3 (manual focus) | f  autofocus once on the center, then hold (read the lens position off the HUD)
@@ -29,6 +31,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from can_geometry import can_outline, pnp_pose  # noqa: E402
 from infer import CanPipeline, camera_R  # noqa: E402
+from webview import WebView, add_args  # noqa: E402
 
 RUNS = Path.home() / "can_data/runs"
 MODELS = {"m1280": (RUNS / "m1280_v2/weights/best.pt", 1280), "m1280v1": (RUNS / "m1280_v1/weights/best.pt", 1280), "n640": (RUNS / "n640_v1/weights/best.pt", 640)}
@@ -38,9 +41,10 @@ KCOL_LID = (255, 255, 255)  # point 8 (9-keypoint models): lid centre
 W, H = 1280, 720
 
 
-HELP = ["q quit   s save   a auto-save every 2 s   1/2/3 save tagged 0.5/1/2 m",
-        "m switch model   k keypoint ids   o can outline   w weak (gray) boxes   h hide this help",
-        ", / . focus -/+   f autofocus once   e exposure cap"]
+BUTTONS = [("s", "save"), ("a", "auto-save every 2 s"), ("1", "save tagged 0.5 m"), ("2", "save tagged 1.0 m"),
+           ("3", "save tagged 2.0 m"), ("m", "switch model"), ("k", "keypoint ids"), ("o", "can outline"),
+           ("w", "weak (gray) boxes"), (",", "focus -"), (".", "focus +"), ("f", "autofocus once"),
+           ("e", "exposure cap"), ("h", "hide buttons"), ("q", "quit")]
 
 
 def text(img, t, org, scale, color, thick=1):
@@ -131,6 +135,7 @@ def main():
     ap.add_argument("--focus", default="129",
                     help="lens position 0-255 (default 129: sharp from 0.5 m to 2 m on the desktop unit; calibrated at 135), 'calib', or 'auto'")
     ap.add_argument("--save-dir", default=str(Path.home() / "can_data/real/oak_live"))
+    add_args(ap)
     a = ap.parse_args()
     save = Path(a.save_dir); save.mkdir(parents=True, exist_ok=True)
 
@@ -145,7 +150,7 @@ def main():
             pipes[name] = CanPipeline(str(path), str(ATTR), imgsz=sz, conf=a.conf)
         return pipes[name]
 
-    with dai.Device(make_pipeline(a.fps)) as dev:
+    with dai.Device(make_pipeline(a.fps)) as dev, WebView.from_args("can detector", a, buttons=BUTTONS) as view:
         calib = dev.readCalibration()
         K = np.array(calib.getCameraIntrinsics(dai.CameraBoardSocket.CAM_A, W, H))
         dist = list(calib.getDistortionCoefficients(dai.CameraBoardSocket.CAM_A))[:8]
@@ -177,10 +182,8 @@ def main():
         q = dev.getOutputQueue("isp", maxSize=2, blocking=False)
         R0, t0 = camera_R(math.radians(30)), np.array([0, 0, 0.3])  # dummy pose (rays unused here)
         auto, last_auto, show_ids, show_outline, fps, tprev = False, 0.0, False, True, 0.0, time.time()
-        show_help, show_weak = True, True
+        show_weak = True
         flash, last_tag = 0, ""
-        win = "can detector (q quit, s save, 1/2/3 save at 0.5/1/2 m, a auto-save, m model, k ids)"
-        cv2.namedWindow(win, cv2.WINDOW_NORMAL); cv2.resizeWindow(win, W, H)
         while True:
             msg = q.get()
             frame = msg.getCvFrame()
@@ -220,18 +223,15 @@ def main():
                 exp_ms, iso = msg.getExposureTime().total_seconds() * 1000, msg.getSensitivity()
             except Exception:
                 exp_ms, iso = float("nan"), 0
-            hud = "%s  %.0f fps  %d cans%s  lens %s  exp %.1f ms%s iso %d%s" % (
-                names[mi], fps, len(strong), " (+%d weak)" % (len(cans) - len(strong)) if len(cans) > len(strong) else "", lens_now, exp_ms, " (cap %g)" % a.max_exposure_ms if cap_on else " (no cap)", iso,
-                "  AUTO-SAVE" if auto else "")
-            text(vis, hud, (10, H - 12), 0.7, (0, 255, 255), 2)
-            if show_help:
-                for hi, t in enumerate(HELP):
-                    text(vis, t, (10, 24 + 22 * hi), 0.6, (255, 255, 255))
+            view.status({"model": names[mi], "fps": "%.0f" % fps,
+                         "cans": "%d (+%d weak)" % (len(strong), len(cans) - len(strong)), "lens": lens_now,
+                         "exposure": "%.1f ms%s" % (exp_ms, " (cap %g)" % a.max_exposure_ms if cap_on else " (no cap)"),
+                         "iso": iso, "auto-save": "ON" if auto else "off"})
             if flash > 0:  # brief on-screen confirmation of a save
                 cv2.putText(vis, "SAVED" + (" " + last_tag if last_tag else ""), (W - 260, 50), 0, 1.2, (0, 255, 0), 3, cv2.LINE_AA)
                 flash -= 1
-            cv2.imshow(win, vis)
-            k = cv2.waitKey(1) & 0xFF
+            view.show(vis)
+            k = view.poll_key()
             tag = {ord("1"): "_d050", ord("2"): "_d100", ord("3"): "_d200"}.get(k, "")
             snap = k == ord("s") or bool(tag) or (auto and now - last_auto > 2.0)
             if snap:
@@ -243,7 +243,7 @@ def main():
                 last_tag = {"_d050": "0.5 m", "_d100": "1.0 m", "_d200": "2.0 m"}.get(tag, "")
                 print("saved", stem, len(strong), "cans", len(cans) - len(strong), "weak")
                 flash = 6
-            if k == ord("q") or cv2.getWindowProperty(win, cv2.WND_PROP_VISIBLE) < 1:
+            if k == ord("q") or view.closed:
                 break
             if k == ord("a"):
                 auto = not auto
@@ -261,13 +261,10 @@ def main():
                 show_ids = not show_ids
             if k == ord("w"):
                 show_weak = not show_weak
-            if k == ord("h"):
-                show_help = not show_help
             if k == ord("o"):
                 show_outline = not show_outline
             if k == ord("m") and len(names) > 1:
                 mi = (mi + 1) % len(names)
-    cv2.destroyAllWindows()
 
 
 if __name__ == "__main__":

@@ -1,8 +1,9 @@
-"""Live window on sim generation: shows the newest rendered frame (labels drawn) as runs write them.
+"""Live view of sim generation: shows the newest rendered frame (labels drawn) as runs write them.
 
-    python detector/sim/watch_frames.py ~/can_data/sim/train_v2_*    (globs are re-checked, new runs appear)
+    python detector/sim/watch_frames.py ~/can_data/sim/train_v2_* [--no-browser]   (globs are re-checked)
 
-Keys: q quit, space pause, l toggle labels. Same drawing as review_sheets.py.
+Opens in a browser window (detector/webview.py). Keys (also buttons): q quit (or close the window), space pause,
+l toggle labels. Same drawing as review_sheets.py.
 """
 import glob
 import json
@@ -15,7 +16,9 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from review_sheets import COLS  # noqa: E402
+from webview import WebView  # noqa: E402
 
 
 def draw(img_path, rec, labels=True):
@@ -37,10 +40,14 @@ def draw(img_path, rec, labels=True):
 
 
 def main():
-    pats = [os.path.expanduser(p) for p in (sys.argv[1:] or ["~/can_data/sim/*"])]
-    win = "sim frames (q quit, space pause, l labels)"
-    cv2.namedWindow(win, cv2.WINDOW_NORMAL)
-    cv2.resizeWindow(win, 1280, 720)
+    args = [a for a in sys.argv[1:] if a != "--no-browser"]
+    pats = [os.path.expanduser(p) for p in (args or ["~/can_data/sim/*"])]
+    with WebView("sim frames", open_browser="--no-browser" not in sys.argv,
+                 buttons=[(" ", "pause"), ("l", "labels"), ("q", "quit")]) as view:
+        loop(view, pats)
+
+
+def loop(view, pats):
     shown, paused, labels, last_scan, newest = None, False, True, 0, None
     while True:
         now = time.time()
@@ -65,10 +72,11 @@ def main():
                 tag = f"{newest.parent.parent.name}/{newest.stem}  cans={len(rec['cans'])}"
                 cv2.rectangle(im, (0, 0), (14 + 11 * len(tag), 30), (0, 0, 0), -1)
                 cv2.putText(im, tag, (8, 22), 0, 0.7, (0, 255, 255), 2, cv2.LINE_AA)
-                cv2.imshow(win, im)
+                view.show(im)
+                view.status({"frame": tag, "paused": paused, "labels": labels})
                 shown = newest
-        k = cv2.waitKey(50) & 0xFF
-        if k == ord("q") or cv2.getWindowProperty(win, cv2.WND_PROP_VISIBLE) < 1:
+        k = view.wait_key(0.05)
+        if k == ord("q") or view.closed:
             break
         if k == ord(" "):
             paused = not paused

@@ -79,6 +79,16 @@ The original OAK-D (RVC2) runs FP16 blobs from OpenVINO 2022.3, the last OpenVIN
 
 Output of the detector blob: (1, 30, 5040), one column per anchor. Rows 0-3 are the box (cx, cy, w, h in input pixels), rows 4-5 the class scores (standing, lying), and rows 6-29 the 8 keypoints as (x, y, visibility logit). The Luxonis YOLO pose parser should decode it on-device. The blobs are under `~/can_data/runs/n640_v1/weights/` and `~/can_data/attr/v1/` on the desktop, not in git.
 
+### Live viewers (browser, 2026-12-20)
+
+The live tools (`live_oak.py`, `live_oak_nn.py`, `track_can.py`, `depth_check.py`, `label_capture.py record`, `sim/watch_frames.py`) show their video in a browser instead of an OpenCV window ([webview.py](webview.py), standard library only). The OpenCV/Qt window went through Xwayland, which grew to 37 GB and froze the desktop.
+
+- Running the script opens a Chrome app window (no tabs or address bar; the default browser if there is no Chrome). The video is on the left; readouts that used to be drawn on the image (fps, latency, pan/tilt, lens) are in the side panel, with a button for each key.
+- The keys are the same as before and work anywhere in the window. `h` now hides the button panel; the key list is no longer drawn on the image.
+- `q`, closing the window (the script stops ~2 s later), or Ctrl-C in the terminal all quit cleanly.
+- `--no-browser` prints the URL (`http://localhost:8080` and the LAN address) for viewing from another machine or a phone. `--port` picks the port; if it is busy the next free one is used.
+- Only the newest frame is sent (MJPEG at `/stream`), so a slow viewer drops frames instead of queuing them. `python detector/webview_test.py` checks the viewer without hardware; `--demo` shows a test pattern.
+
 ### Running on the camera (2026-12-18)
 
 [live_oak_nn.py](live_oak_nn.py) runs the detector blob on the OAK-D itself; the host only decodes the (30, 5040) output, runs NMS and draws.
