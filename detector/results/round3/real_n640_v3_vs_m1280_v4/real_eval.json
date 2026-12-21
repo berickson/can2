@@ -1,0 +1,109 @@
+{
+ "n640_v3": {
+  "all": {
+   "frames": 40,
+   "dets_per_frame": 1.4,
+   "standing": 54,
+   "kconf_med": 0.9895080178976059,
+   "pnp_ok": 39,
+   "pnp_err_med": 3.406940512809101,
+   "ratios": 11,
+   "ratio_med": 0.9989533122518861,
+   "ratio_iqr": [
+    0.9522415040115774,
+    1.02932826953621
+   ]
+  },
+  "overhead (tilt < -60)": {
+   "frames": 13,
+   "dets_per_frame": 1.7692307692307692,
+   "standing": 21,
+   "kconf_med": 0.9517861604690552,
+   "pnp_ok": 11,
+   "pnp_err_med": 8.453997039771176,
+   "ratios": 0,
+   "ratio_med": null,
+   "ratio_iqr": null
+  },
+  "oblique (tilt >= -60)": {
+   "frames": 27,
+   "dets_per_frame": 1.2222222222222223,
+   "standing": 33,
+   "kconf_med": 0.9939946532249451,
+   "pnp_ok": 28,
+   "pnp_err_med": 2.6424846208327097,
+   "ratios": 11,
+   "ratio_med": 0.9989533122518861,
+   "ratio_iqr": [
+    0.9522415040115774,
+    1.02932826953621
+   ]
+  },
+  "no head pose (handheld)": {
+   "frames": 0,
+   "dets_per_frame": 0.0,
+   "standing": 0,
+   "kconf_med": null,
+   "pnp_ok": 0,
+   "pnp_err_med": null,
+   "ratios": 0,
+   "ratio_med": null,
+   "ratio_iqr": null
+  }
+ },
+ "m1280_v4": {
+  "all": {
+   "frames": 40,
+   "dets_per_frame": 1.5,
+   "standing": 55,
+   "kconf_med": 0.9962015450000763,
+   "pnp_ok": 39,
+   "pnp_err_med": 5.80109501139165,
+   "ratios": 13,
+   "ratio_med": 0.9966032393976649,
+   "ratio_iqr": [
+    0.969985327388015,
+    1.0448039316917275
+   ]
+  },
+  "overhead (tilt < -60)": {
+   "frames": 13,
+   "dets_per_frame": 1.8461538461538463,
+   "standing": 22,
+   "kconf_med": 0.7436213009059429,
+   "pnp_ok": 11,
+   "pnp_err_med": 14.810561749678598,
+   "ratios": 1,
+   "ratio_med": 1.4750230083979554,
+   "ratio_iqr": [
+    1.4750230083979554,
+    1.4750230083979554
+   ]
+  },
+  "oblique (tilt >= -60)": {
+   "frames": 27,
+   "dets_per_frame": 1.3333333333333333,
+   "standing": 33,
+   "kconf_med": 0.9970843493938446,
+   "pnp_ok": 28,
+   "pnp_err_med": 4.400958298913351,
+   "ratios": 12,
+   "ratio_med": 0.9896392371829552,
+   "ratio_iqr": [
+    0.9653676550845205,
+    1.0399191099703522
+   ]
+  },
+  "no head pose (handheld)": {
+   "frames": 0,
+   "dets_per_frame": 0.0,
+   "standing": 0,
+   "kconf_med": null,
+   "pnp_ok": 0,
+   "pnp_err_med": null,
+   "ratios": 0,
+   "ratio_med": null,
+   "ratio_iqr": null
+  }
+ }
+}
