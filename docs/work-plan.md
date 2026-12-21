@@ -124,5 +124,4 @@ All yours; details in [system-design.md](system-design.md#open-questions).
 - Base: two-wheel drive or omni wheels
 - How to find the trash can
 - Wrist camera and ToF sensors, after the first single-can tests
-- Orange Pi and RoboClaw power
 - Arena surface (the club's call, Jan 9)

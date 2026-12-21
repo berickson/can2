@@ -78,7 +78,7 @@ def hardware():
     d.box("pad", C1, R3, "8BitDo Pro 3", ["2.4 GHz USB receiver", "hold B or A to drive"])
     d.box("rc", C2, R3, "RoboClaw", ["USB, address 128", "speed PID, odometry"])
     d.box("arm", C3, R3, "SO-101 follower arm", ["6x STS3215 12 V, 1:345", "printed, bench tested"])
-    d.box("bat", C1, R4, "Fused 3S battery", ["12.6 V at full charge", "feeds the 12 V servo rail"])
+    d.box("bat", C1, R4, "Fused 3S battery", ["12.6 V at full charge", "VBAT, Pi buck, 12 V rail"])
     d.box("mot", C2, R4, "Two drive motors", ["drive the base", "quadrature encoders"])
 
     ox, _ = d.side("oak", "bottom")
@@ -92,13 +92,16 @@ def hardware():
     d.link([(ax, R2 + BH), (ax, R3)], "servo bus", (ax + 14, R2 + BH + 44))
     d.link([(C2 + BW * 0.88, R2), (C2 + BW * 0.88, 344), (C3 + BW / 2, 344), (C3 + BW / 2, R1 + BH)],
            "existing link", (C2 + BW + 60, 334))
-    d.link([(C1 + BW, R3 + BH / 2), (C1 + BW + 56, R3 + BH / 2), (C1 + BW + 56, R2 + BH * 0.82), (C2, R2 + BH * 0.82)],
-           "USB", (C1 + BW + 44, R3 - 30), anchor="end")
+    d.link([(C1 + BW, R3 + BH / 2), (C1 + BW + 20, R3 + BH / 2), (C1 + BW + 20, R2 + BH * 0.76), (C2, R2 + BH * 0.76)],
+           "USB", (C1 + BW + 12, R3 - 30), anchor="end")
     rx = C2 + BW / 2
     d.link([(rx, R2 + BH), (rx, R3)], "USB", (rx + 14, R2 + BH + 44))
     d.link([(rx, R3 + BH), (rx, R4)], "power, encoders", (rx + 14, R3 + BH + 44))
-    d.link([(C1 + BW, R4 + BH / 2), (C1 + BW + 36, R4 + BH / 2), (C1 + BW + 36, R3 + BH * 0.88), (C2, R3 + BH * 0.88)],
-           "power", (C1 + BW + 50, R4 - 10), dashed=True)
+    # power from the pack: 5 V buck to the Pi, fused VBAT to the RoboClaw's motor supply
+    d.link([(C1 + BW, R4 + BH * 0.22), (C1 + BW + 40, R4 + BH * 0.22), (C1 + BW + 40, R2 + BH * 0.97), (C2, R2 + BH * 0.97)],
+           "buck", (C1 + BW + 48, R2 + BH * 0.97 - 8))
+    d.link([(C1 + BW, R4 + BH * 0.7), (C1 + BW + 76, R4 + BH * 0.7), (C1 + BW + 76, R3 + BH * 0.88), (C2, R3 + BH * 0.88)],
+           "VBAT", (C1 + BW + 84, R3 + BH + 50))
     # 12 V rail: battery to the arm (bottom) and to the head servos (left margin)
     bx = C1 + BW / 2
     d.link([(bx, R4 + BH), (bx, 970), (ax, 970), (ax, R3 + BH)], "12 V rail, direct, fused", (ax - 270, 958))
