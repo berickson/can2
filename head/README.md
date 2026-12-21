@@ -6,7 +6,7 @@ from `~/can_data/.venv/bin/python` and needs no ROS.
 
 | File | What it is |
 | --- | --- |
-| `red_crash_head_rig.urdf` | Bench rig: pan-tilt on a 95 mm box. Joints from the design doc. The RGB optical centre (16 mm forward, 68 mm above the tilt axis) is an estimate |
+| `red_crash_head_rig.urdf` | Bench rig: pan-tilt on a 95 mm box. Joints from the design doc. The RGB optical center (16 mm forward, 68 mm above the tilt axis) is an estimate |
 | `calibration.yaml` | Servo IDs, sign, zero tick, software limits (pan ±90°, tilt −90°/+30°). Written by `calibrate.py` |
 | `focus.yaml` | Lens position vs focus distance, `lens = 125.1 + 5.24 / d` (rms 2.4). Written by `detector/focus_cal.py` |
 | `head.py` | `Kinematics` (URDF forward kinematics, `aim`, exact `aim_point`) and `Head` (servo thread) |
@@ -17,7 +17,7 @@ Tools in `detector/` that use the head:
 
 | Command | What it does |
 | --- | --- |
-| `detector/track_can.py` | Detector on the OAK-D + head control, viewed in a browser window that opens by itself (`--no-browser` prints the URL). Keys in that window (also buttons): `t` track, space stop, `c` centre, `v` straight down, arrows jog 5°, `s` save, `k`/`o`/`w` overlays, `h` hide buttons, `q` quit. Closing the window or Ctrl-C also quits. Stereo depth runs by default: each can shows its PnP (mono) and stereo distance and their ratio, and the side panel shows both for the tracked can; control uses PnP (`--no-stereo` for mono only) |
+| `detector/track_can.py` | Detector on the OAK-D + head control, viewed in a browser window that opens by itself (`--no-browser` prints the URL). Keys in that window (also buttons): `t` track on/off, space stop (track off and hold here; never turns tracking on), `c` center, `v` straight down, arrows jog 5°, `s` save, `o` outline, `d` stereo dots, `w` weak boxes, `h` hide buttons, `q` quit. Closing the window or Ctrl-C also quits. Stereo depth runs by default: each can shows its PnP (mono) and stereo distance and their ratio, and the side panel shows both for the tracked can; control uses PnP (`--no-stereo` for mono only) |
 | `detector/depth_check.py` | Same as `track_can.py --depth`: control and focus use the stereo-scaled distance instead of PnP; saves to `real/depth_check` |
 | `detector/focus_cal.py` | Sweeps the lens at several tilts with the desk as target; `--here` adds one sample at whatever is in view |
 
@@ -34,7 +34,7 @@ Tools in `detector/` that use the head:
   `sag corr`. Long term this belongs in the servo-buddy firmware.
 - **Aiming:** each detection uses the head pose at the frame's capture time, from the readback history, so the
   ~150 ms network latency doesn't cause overshoot. The aim point is the detection's ray meeting the can's
-  visible-centre height (mid-can from the side, lid from above). `aim_point` solves the pan/tilt exactly for
+  visible-center height (mid-can from the side, lid from above). `aim_point` solves the pan/tilt exactly for
   the camera's offset above the tilt axis. Direction-only aiming hunts when the can is within ~15 cm.
 - **Focus:** with `focus.yaml` present, the lens follows the tracked can's lid, from its pose. With no can it
   focuses where the optical axis meets can-top height. Lids are sharp at 7 cm.
@@ -47,7 +47,7 @@ camera's weight.
 
 ## Checks done
 
-- The forward kinematics and `aim` invert exactly. In simulation, `aim_point` centres in 2-3 steps, even with
+- The forward kinematics and `aim` invert exactly. In simulation, `aim_point` centers in 2-3 steps, even with
   the can height off by 4 cm. Direction-only aiming diverged for a lid 12 cm away.
 - In the focus sweep, distance from the head's geometry matched stereo depth to 1-11 mm at every tilt from −25°
   to −90°. That checks the URDF heights and the tilt calibration together.

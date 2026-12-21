@@ -107,13 +107,16 @@ def draw(img, cans, K, show_ids, show_outline=True):
                 cv2.circle(img, (int(u), int(v)), 2, col, -1)
             if show_ids:
                 cv2.putText(img, str(i), (int(u) + 5, int(v) - 5), 0, 0.4, (255, 255, 255), 1)
-        lines = ["%s %.2f" % (c["pose"][:5], c["conf"])]
+        lines = (["TRACKED"] if c.get("tracked") else []) + ["%s %.2f" % (c["pose"][:5], c["conf"])]
         if "color" in c:
             lines.append("%s %.2f" % (c["color"], c["color_conf"]))
             lines.append("%s %.2f" % (c["brand"], c["brand_conf"]))
         lines.append("kp %.2f med, %d>=0.3" % (float(np.median(kc[:n])), int((kc[:n] >= 0.3).sum())))
         if "pnp_dist" in c:
-            lines.append("%.3f m (pnp, %.1f px)" % (c["pnp_dist"], c["pnp_err"]))
+            if "stereo_dist" in c:
+                lines.append("pnp %.3f m  stereo %.3f m  (x%.3f)" % (c["pnp_dist"], c["stereo_dist"], c["ratio"]))
+            else:
+                lines.append("pnp %.3f m (fit %.1f px)" % (c["pnp_dist"], c["pnp_err"]))
         if "box_dist" in c:
             lines.append("%.2f m (box%s)" % (c["box_dist"], "" if c["pose"] == "standing" else ", rough"))
         if partial:

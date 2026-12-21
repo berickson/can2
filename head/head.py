@@ -186,8 +186,7 @@ class Head:
             t = time.monotonic()
             byid = {s["id"]: s["pos"] for s in states if s["ok"]}
             self.load = {n: s["load"] for n, i in self.ids.items() for s in states if s["ok"] and s["id"] == i}
-            if latched:
-                self.error = "failsafe latched"
+            self.error = "failsafe latched" if latched else None  # cleared again by the next good exchange
             if all(i in byid for i in self.ids.values()):
                 with self.lock:
                     q = {n: self.to_rad(n, byid[i]) for n, i in self.ids.items()}

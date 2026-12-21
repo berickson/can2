@@ -22,8 +22,8 @@ servo readback history), so the ~140 ms network latency doesn't make it overshoo
 through the URDF to base_footprint (the surface the rig stands on): a can standing on that surface should read
 z ~ 0, which checks the URDF heights and the calibration together.
 
-Keys (in the viewer, also as buttons): t track on/off | space stop here | c centre (pan 0, tilt -20) |
-      v look straight down | arrows jog 5 deg | q quit | s save | k keypoint ids | o outline | w weak boxes |
+Keys (in the viewer, also as buttons): t track on/off | space stop (track off, hold here) | c center (pan 0, tilt -20) |
+      v look straight down | arrows jog 5 deg | q quit | s save | k keypoint ids | o outline | d stereo dots | w weak boxes |
       h hide/show the buttons
 """
 import argparse
@@ -46,9 +46,9 @@ from live_oak import draw, text, to_json  # noqa: E402
 from live_oak_nn import DEFAULT_BLOB, H, W, decode, make_pipeline, nn_output  # noqa: E402
 from webview import KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_UP, WebView, add_args  # noqa: E402
 
-BUTTONS = [("t", "track on/off"), (" ", "stop here"), ("c", "centre"), ("v", "straight down"),
+BUTTONS = [("t", "track on/off"), (" ", "stop (track off, hold)"), ("c", "center"), ("v", "straight down"),
            ("ArrowLeft", "jog left 5 deg"), ("ArrowRight", "jog right"), ("ArrowUp", "jog up"),
-           ("ArrowDown", "jog down"), ("s", "save"), ("k", "keypoint ids"), ("o", "outline"),
+           ("ArrowDown", "jog down"), ("s", "save"), ("o", "outline"), ("d", "stereo dots"),
            ("w", "weak boxes"), ("h", "hide buttons"), ("q", "quit")]
 
 
@@ -94,7 +94,7 @@ def main():
         lens_now, lens_sent_t, focus_d = (a.focus if a.focus is not None else 129), 0.0, None
         depths, ratio_hist, depth = deque(maxlen=10), {}, None
         frames, nn_times, lat = {}, deque(maxlen=30), 0.0
-        show_ids, show_outline, show_weak, want_save = False, True, True, False
+        show_ids, show_outline, show_weak, show_dots, want_save = False, True, True, False, False
         tracking, last_seen, locked = False, 0.0, None  # locked: base-frame aim direction of the tracked can
         cans, vis_frame, vis_t, tracked = [], None, 0.0, None
         log_path = save / "track_log.csv"
@@ -233,23 +233,17 @@ def main():
                             x0, y0, x1, y1 = map(int, c["box"])
                             cv2.rectangle(vis, (x0, y0), (x1, y1), (150, 150, 150), 1)
                             text(vis, "weak %.2f" % c["conf"], (max(x0, 0), max(y0 - 6, 14)), 0.5, (190, 190, 190))
-                draw(vis, strong, K, show_ids, show_outline)
                 for c in strong:
-                    if "pnp_dist" not in c:
-                        continue
-                    x0, y0, x1, y1 = map(int, c["box"])
-                    if "ratio" in c:
-                        stereo_ratio(K, depth, c["pp"][0], c["pp"][1], vis)  # cyan dots where depth is read
-                        label = "pnp %.3f m  stereo %.3f m  (x%.3f, run %.3f)" % (
-                            c["pnp_dist"], c["stereo_dist"], c["ratio"], c["ratio_med"])
-                    else:
-                        label = "pnp %.3f m  stereo -" % c["pnp_dist"]
-                    text(vis, label, (x0, min(y1 + 44, H - 40)), 0.6, (255, 255, 0), 2)
+                    c["tracked"] = c is tracked
+                draw(vis, strong, K, show_ids, show_outline)
+                if show_dots:
+                    for c in strong:
+                        if "ratio" in c:
+                            stereo_ratio(K, depth, c["pp"][0], c["pp"][1], vis)  # cyan dots where depth is read
                 cv2.drawMarker(vis, (int(K[0, 2]), int(K[1, 2])), (255, 255, 255), cv2.MARKER_CROSS, 30, 1)
                 if tracked is not None:
                     x0, y0, x1, y1 = map(int, tracked["box"])
                     cv2.rectangle(vis, (x0 - 5, y0 - 5), (x1 + 5, y1 + 5), (255, 255, 255), 3)
-                    text(vis, "TRACKED", (x0, max(y0 - 50, 14)), 0.6, (255, 255, 255), 2)
                     cx, cy = int((x0 + x1) / 2), int((y0 + y1) / 2)
                     cv2.drawMarker(vis, (cx, cy), (255, 255, 255), cv2.MARKER_TILTED_CROSS, 24, 2)
                     cv2.line(vis, (cx, cy), (int(K[0, 2]), int(K[1, 2])), (255, 255, 255), 1)
@@ -279,7 +273,7 @@ def main():
                     "stereo/pnp": ("%.3f (running %.3f)" % (tracked["ratio"], tracked["ratio_med"]))
                                   if tracked is not None and "ratio" in tracked else "-",
                     "distance used": ("stereo-scaled" if a.depth else "pnp (mono)"),
-                    "head error": head.error or "-"})
+                    "servo link": head.error or "ok"})
                 tm.append(("draw", time.monotonic()))
                 view.show(vis)
                 tm.append(("show", time.monotonic()))
@@ -321,7 +315,7 @@ def main():
                 step = math.radians(5)
                 head.set_target(pan=tq["pan"] + step * ((k == KEY_LEFT) - (k == KEY_RIGHT)),
                                 tilt=tq["tilt"] + step * ((k == KEY_UP) - (k == KEY_DOWN)))
-            show_ids ^= k == ord("k"); show_outline ^= k == ord("o")
+            show_ids ^= k == ord("k"); show_outline ^= k == ord("o"); show_dots ^= k == ord("d")
             show_weak ^= k == ord("w")
     print("stopped commanding; the failsafe holds the head. `python head/host_link.py /dev/ttyUSB0 release` frees it")
 
