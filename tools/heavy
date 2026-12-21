@@ -4,6 +4,10 @@
 # of systemd-oomd killing GNOME Shell and VS Code (which happened twice on 2026-12-20).
 #   tools/heavy ~/can_data/.venv/bin/python detector/train_pose.py ...
 #   tools/heavy ./queue_round3.sh
+# Jobs also run at nice 10 with low CPU/IO weight so the desktop stays responsive.
+# The GPU has no priority control: a training run pins it at 100% and makes windows stutter.
+# Ask before a run that uses the whole GPU while someone is doing interactive or robot work;
+# keep batch/imgsz so VRAM stays a few GB below 24.5 GB, and use <=4 dataloader workers.
 # Slice unit: ~/.config/systemd/user/heavy.slice (see tools/heavy.slice for the copy in git).
 set -e
 if ! systemctl --user cat heavy.slice >/dev/null 2>&1; then
@@ -12,4 +16,5 @@ if ! systemctl --user cat heavy.slice >/dev/null 2>&1; then
   systemctl --user daemon-reload
 fi
 exec systemd-run --user --quiet --scope --collect --slice=heavy.slice \
-  -p MemoryHigh=32G -p MemoryMax=38G "$@"
+  -p MemoryHigh=32G -p MemoryMax=38G -p CPUWeight=20 -p IOWeight=20 \
+  nice -n 10 "$@"
