@@ -1,6 +1,6 @@
 # red-crash contest system design
 
-Dec 12, 2026, updated Dec 15 · @Brian Erickson
+Dec 12, 2026, updated Dec 20 · @Brian Erickson
 
 ## Goal and constraints
 
@@ -24,14 +24,14 @@ Design rules that follow from this:
 
 ## Hardware block diagram
 
-The Orange Pi 5B runs ROS 2 and everything above the servo level; the ESP32 on nerd-servo-buddy only runs the arm's servo loop and its link-loss failsafe.
+The Orange Pi 5B runs ROS 2 and everything above the servo level; each nerd-servo-buddy ESP32 board (one for the arm, one for the pan-tilt head) only runs its servo bus loop and link-loss failsafe.
 
-![red-crash hardware block diagram](images/hardware-block-diagram.png)
+![red-crash hardware block diagram](images/hardware-block-diagram.svg)
 
 Three physical points shape the rest of the design:
 
 - **Arm mount (decided Dec 16):** off to one side, the left for now, so the camera's view ahead stays clear. The robot drives up so the can sits in the gap between the front beams, close to both the camera and the arm. This fits the shoulder's 220 degree pan range, and the reach figures under Open questions say how high the deck can be.
-- **Head:** the OAK-D rides a new pan-tilt built around two 12 V STS3215 servos, run from a second nerd-servo-buddy board with the same firmware and ROS 2 driver as the arm (decided Dec 15; this replaces the LewanSoul pan-tilt on the BusLinker, which the diagram image still shows). It mounts above the arm so it can look over the arm at the can and tilt down to watch the grasp. The stereo camera gimbal stays off red-crash.
+- **Head:** the OAK-D rides a new pan-tilt built around two 12 V STS3215 servos, run from a second nerd-servo-buddy board with the same firmware and ROS 2 driver as the arm (decided Dec 15; this replaced the LewanSoul pan-tilt on the BusLinker). Pan is servo ID 11, tilt ID 12, and the head mounts on the goBILDA tower through a dovetail dock (cad/dock/). It mounts above the arm so it can look over the arm at the can and tilt down to watch the grasp. The stereo camera gimbal stays off red-crash.
 - **Arm power:** the arm's 12 V rail runs direct from the fused 3S battery. A full pack is 12.6 V, which you've confirmed the 12 V servos handle.
 
 The rest of the base comes from the red-crash repo (jazzy branch, last commit Oct 31): a RoboClaw on USB drives the two motors with quadrature encoders and publishes odometry, the OAK-D's built-in IMU is switched on, audio is a ReSpeaker mic and speaker, and an 8BitDo Pro 3 controller drives the robot through its 2.4 GHz USB receiver. red-crash has no lidar.
@@ -60,7 +60,9 @@ Add the wrist camera when either is true: the single-can test misses because the
 
 A single mission state machine sequences the run and calls three capabilities: perception, navigation and manipulation. Each device has exactly one driver node, so any one of them can be swapped for a mock or the simulator.
 
-![red-crash control block diagram](images/control-block-diagram.png)
+![red-crash control block diagram](images/control-block-diagram.svg)
+
+Both diagrams are drawn by [images/make_block_diagrams.py](images/make_block_diagrams.py): edit the boxes there and rerun it.
 
 The mission loop, run three times:
 
