@@ -77,7 +77,7 @@ def hardware():
     d.box("nsb_a", C3, R2, "nerd-servo-buddy #1", ["Waveshare ESP32 driver", "framed serial, about 100 Hz"])
     d.box("pad", C1, R3, "8BitDo Pro 3", ["2.4 GHz USB receiver", "hold B or A to drive"])
     d.box("rc", C2, R3, "RoboClaw", ["USB, address 128", "speed PID, odometry"])
-    d.box("arm", C3, R3, "SO-101 follower arm", ["6x STS3215 12 V, 1:345", "being printed"])
+    d.box("arm", C3, R3, "SO-101 follower arm", ["6x STS3215 12 V, 1:345", "printed, bench tested"])
     d.box("bat", C1, R4, "Fused 3S battery", ["12.6 V at full charge", "feeds the 12 V servo rail"])
     d.box("mot", C2, R4, "Two drive motors", ["drive the base", "quadrature encoders"])
 
