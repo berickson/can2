@@ -205,4 +205,4 @@ The fit check turned up one clash: in the kit's layout, the new mounts land on t
 - Plain (not countersunk) screw holes.
 - No self-registration.
 
-The plate now has a 12 mm skirt that slides down over the pedestal with 0.15 mm a side (the `skirtClr` parameter), so the arm drops on in exactly one place. The skirt also takes over the stiffening the rib did. The inner skirt wall is flush with the plate, so there's no weak joint, and it carries two countersunk M4 flat heads into the pedestal's inserts. The rib and the pins are gone. The skirt clears the tire by 3.85 mm.
+The plate now has a 12 mm skirt that slides down over the pedestal with 0.15 mm a side (the `skirtClr` parameter), so the arm drops on in exactly one place. The skirt also takes over the stiffening the rib did. The inner skirt wall is flush with the plate, so there's no weak joint, and it carries two countersunk M4 flat heads into the pedestal's inserts. Brian then asked for pan heads again, and for the skirt to go 5 mm deeper (17 mm) so the screws aren't at the edge. They now sit 11 mm above the skirt's bottom. The rib and the pins are gone. The skirt clears the tire by 3.85 mm.

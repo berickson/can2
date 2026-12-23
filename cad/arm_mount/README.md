@@ -14,11 +14,11 @@ Design: `red_crash_arm_mount.sc` (layout frame: floor z 0, forward −Y, +X is t
   - Two rings on its underside (Ø13.6 × 2.5 mm) drop into the rail's 2nd and 4th Ø14 holes, counted from the rail's front end. That locates it, and the four bolt holes then line up with the rail's Ø4 holes.
   - Four M4 bolt wells come down from its top face (Ø9, head seat 8 mm above the rail). They sit behind the front axle's pillow block, so the nuts go on under the rail's top wall where you can reach them.
   - Two M4 heat-set inserts in its inner face (the side facing the robot's center), 6 mm below its top, take the plate's two flat-head screws.
-- **Plate** (`red_crash_arm_plate`): 90 × 118 × 11 mm, with a 12 mm skirt underneath that slides down over the pedestal. The arm's stock base screws onto its top.
+- **Plate** (`red_crash_arm_plate`): 90 × 118 × 11 mm, with a 17 mm skirt underneath that slides down over the pedestal. The arm's stock base screws onto its top.
   - **Self-registering:** the skirt's pocket is the pedestal's outline plus 0.15 mm a side, with matching R5.15 corners. The plate drops on in only one way and sits flat on the pedestal's top. A 1 mm lead-in chamfer on the skirt's bottom inside edge guides it on. The `skirtClr` parameter in the design sets the fit: 0.15 mm is a snug sliding fit, and 0.1 mm makes it a light press.
   - Skirt walls: 5 mm on the inner side, which carries the screws; 4 mm front and back; 3 mm on the wheel side, 3.85 mm clear of the tire.
   - The inner skirt wall is flush with the plate's inner edge, so the screw wall and the plate are one continuous face. It isn't a lip hanging off a filleted edge.
-  - Two countersunk M4 holes (ISO 10642, 90°) through the inner skirt wall line up with the pedestal's inserts. The screw heads sit flush, and the screws go in from the open space in front of the robot. The plate and arm come off with a hex key without unbolting the pedestal.
+  - Two Ø4.5 M4 clearance holes through the inner skirt wall line up with the pedestal's inserts, 11 mm above the skirt's bottom edge. They take pan-head screws, and the screws go in from the open space in front of the robot. The plate and arm come off with a hex key without unbolting the pedestal.
   - Four M4 heat-set inserts in the top match the stock base's four corner holes.
   - No rib and no pins. The skirt does both jobs: it stiffens the plate and locates it.
 
@@ -40,23 +40,23 @@ Left sharp:
 
 - 6 × M4 heat-set inserts, M4 × 8.1 type (hole Ø5.6 × 9): 4 in the plate top, 2 in the pedestal's inner face.
 - 4 × M4 × 25 socket head: arm base to plate, through the base's four corner holes. The heads sit on the base's floor, and 8.4 mm of thread is in the insert. M4 × 20 also works, with 3.4 mm engaged.
-- 2 × M4 × 12 flat head, countersunk (ISO 10642 / DIN 7991): plate skirt to pedestal (7 mm engaged).
+- 2 × M4 × 12 pan or button head (ISO 7380): plate skirt to pedestal (7 mm engaged).
 - 4 × M4 × 14 socket head plus 4 × M4 nuts: pedestal to rail. The tip ends 3.5 mm below the underside of the rail's top wall. Use M4 × 16 only if there's at least 6 mm clear above the belt.
 
 ## Print (no supports)
 
 - PETG or PLA+, 0.2 mm layers, 4 perimeters, 5 top and bottom layers, 30 to 40% gyroid infill.
 - **Pedestal:** upside down, with its top face on the bed (as exported, 46.5 mm tall). The rings print last, on top. The only bridges are the Ø9 roofs over the four bolt wells and the tops of the two horizontal insert holes.
-- **Plate:** upside down, with the face the arm sits on, on the bed (as exported, 23 mm tall). The skirt grows straight up from it. The two countersunk holes are horizontal, and only their tops bridge.
+- **Plate:** upside down, with the face the arm sits on, on the bed (as exported, 28 mm tall). The skirt grows straight up from it. The two screw holes are horizontal, and only their tops bridge.
 - The two parts fit side by side on a 220 × 220 bed (144 × 118 mm together).
-- **Fit test first:** if the skirt is tight, sand its inside or lower `skirtClr`. If it rocks, raise it. Before printing the full plate, you can print just the skirt by cutting the plate at z 128 in the slicer.
+- **Fit test first:** if the skirt is tight, sand its inside or lower `skirtClr`. If it rocks, raise it. Before printing the full plate, you can print just the skirt by cutting it 18 mm above the bed in the slicer.
 
 ## Assembly
 
 1. Fit the 6 inserts: 4 into the plate's top face, 2 into the pedestal's inner face.
 2. Pedestal onto the rail: drop the rings into the 2nd and 4th Ø14 holes from the rail's front end. Put the 4 M4 × 14 bolts down the wells, and the nuts on from underneath, under the rail's top wall.
 3. Arm base onto the plate: the arm faces inward (its zero pose points at the robot's center). Fit the 4 M4 × 25 screws through the base's four corner holes into the plate's inserts.
-4. Plate and arm onto the pedestal: slide the skirt down over the pedestal until the plate sits flat on it. Fit the 2 M4 × 12 flat heads through the inner skirt wall from the robot's center side.
+4. Plate and arm onto the pedestal: slide the skirt down over the pedestal until the plate sits flat on it. Fit the 2 M4 × 12 pan heads through the inner skirt wall from the robot's center side.
 
 ## Where the arm ends up
 
@@ -65,7 +65,7 @@ Left sharp:
 
 ## Checks
 
-- **Volume:** the plate before rounding and holes measured 131,813 mm³, against 131,813 mm³ expected. Finished: 129,684 mm³. The pedestal is 203,310 mm³ (pin sockets removed).
+- **Volume:** the plate before rounding and holes measured 137,917 mm³, against 137,917 mm³ expected. Finished: 135,930 mm³. The two screw holes took out 159.0 mm³, against 159.0 expected. The pedestal is 203,310 mm³ (pin sockets removed).
 - **Interference:** 0 overlaps between the pedestal, plate, rail, wheel, deck, pillow block and front cross member.
 - **Fit:** the plate touches the pedestal only on the pedestal's top face (clearance 0, no overlap). The skirt is 0.15 mm off each side.
 - **Clearances:**
@@ -74,16 +74,16 @@ Left sharp:
   - Pedestal to wheel side: 7.0 mm.
   - Pedestal to pillow block: 5.5 mm.
   - Pedestal to deck edge: 1.0 mm.
-  - Plate to deck: 27 mm.
-  - Plate to rail: 32 mm.
-  - Plate to front cross member: 32 mm.
+  - Plate to deck: 22 mm.
+  - Plate to rail: 27 mm.
+  - Plate to front cross member: 27 mm.
 - **Walls:**
   - Pedestal inserts: 3.2 mm to the pedestal's top face.
   - Plate inserts: a 2 mm floor under each.
   - Bolt wells: 3.5 mm to the pedestal's inner face.
   - Insert to nearest bolt well: 4.7 mm.
-  - Countersink: about 2.2 mm deep (Ø9 head), in the 5 mm skirt wall.
-- **Print files:** both STLs watertight and lying on their print faces at z 0. The plate is 90.15 × 118.15 × 23 mm, the pedestal 54 × 90 × 46.5 mm.
+  - Skirt screw holes: 11 mm above the skirt's bottom edge, 6 mm below the plate.
+- **Print files:** both STLs watertight and lying on their print faces at z 0. The plate is 90.15 × 118.15 × 28 mm, the pedestal 54 × 90 × 46.5 mm.
 
 ## Not verified
 
