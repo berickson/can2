@@ -184,3 +184,16 @@ The fit check turned up one clash: in the kit's layout, the new mounts land on t
 ![red-crash base model with the control tower](images/base-iso-tower.png)
 
 **8:25 PM, a clash cleared.** The screws holding the kit's belt-tensioner pulleys ran into the front cross member's mounting blocks. Brian said the tensioner doesn't need to be exact, so the AI removed just those two screws. The rest of the overlaps in the model come from goBILDA's own parts, such as screws drawn into threaded holes.
+
+## 2026-12-23 (Wed): where the arm goes, take two
+
+**The arm moves over the left front wheel.** The layout study had shown that from the left front beam the arm can't grab a can in the gap from the side: the gap is too close to its shoulder. Brian picked grabbing cans in front of the front beams instead. The arm may sit on the side channel over the left front wheel and should take as little of the center as possible, and the wheels stay as they are. The AI scanned 30 mounts over the wheel with the SO-101's kinematics and checked each against cans spread across the floor ahead.
+- The arm's base goes on a printed plate over the wheel, 143 mm above the floor, on a pedestal on the left rail. It turns so the arm's zero points inward, which keeps the base within 5 mm of the rail's inner face.
+- The robot stops with the can about 170 mm ahead of its front wheels, straight ahead of its center, and anywhere within ±60 mm of that spot works with at least 10 mm to spare.
+- The camera keeps most of the can in view while the arm comes in.
+- The arm carries a can and stows folded along the left rail, inside the robot's outline. It can drop a can into a bin 200 to 300 mm across and 250 to 300 mm tall standing just ahead of the robot.
+- Details and pictures: [cad/layout/README.md](../cad/layout/README.md#option-d-arm-over-the-left-front-wheel-side-grasp-in-front-of-the-robot-2026-12-23).
+
+![arm over the left front wheel, side grasp](../cad/layout/images/d_side_grasp_front.png)
+
+**The arm mount, printable.** Brian chose a fixed mount for today (quick release later), the stock SO-101 base, and heat-set inserts between the pedestal and the plate. The AI drew two printed parts in [cad/arm_mount/](../cad/arm_mount/README.md). A pedestal locates on the left rail by two rings in its Ø14 holes and bolts down behind the front axle's pillow block, with the nuts under the rail's top wall where Brian said there's room above the belt. A plate takes the arm's base on four inserts and sits on the pedestal on two pins. A lip down the pedestal's inner face carries two screws into inserts, reachable from the front of the robot, so the arm comes off without unbolting the pedestal. The plate clears the wheel tread by 8 mm. Screws that came up from underneath were dropped, because the front axle's pillow block sits in the way inside the channel.

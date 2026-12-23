@@ -1,82 +1,130 @@
 # Camera dock, puck and desk stand
 
-The pan-tilt head moves between the robot and the desk. One M4 thumbscrew holds it; no other tools needed.
-Design: `red_crash_dock.sc`. Print files: one STL and one 3MF per part, already laid on their print faces.
+The pan-tilt head moves between the robot and the desk. An over-center lever clamp holds it. No tools and no loose parts.
+Design: `red_crash_dock.sc`. Print files: one STL and one 3MF per part, already on their print faces.
+
+The clamp is the one proven by `lever_test/lever_clamp_test3.sc`:
+- piece 1's hanging over-center lever, with ear cutouts
+- strip 4: puck strip 0.45 mm wider than nominal, the best feel of the test strips
 
 ![head on the dock](images/robot_head_on_dock.png)
 
 ## Parts
 
 - **Puck** (`red_crash_puck`): the pan-tilt Base with its plate thickened from 4 to 7 mm downward, so head heights are unchanged (plate top z 0, bottom z -7).
-  - The plate has a tapered dovetail flange on each side, plate level only. It is 27 mm half-width at the front, widening 2 deg per side toward the rear (29.4 mm at the back), with a 3 mm 45 deg chamfer on its top outer edge.
-  - A boss in the front bay (x 18..31, y +-5.5, top z 4) carries a horizontal M4 heat-set insert (5.6 x 8.5 mm hole at z -1), plus a 4.5 mm relief behind it for the screw tip.
-  - The old M3 mount holes and the old vertical thumbscrew hole are filled. The rear-right cable notch goes through the flange.
-- **Dock** (`red_crash_dock`): goes on the goBILDA 48x48 tower channel. It is now 74.5 x 65 mm.
-  - A spigot fits inside the channel. Skirts wrap the outside of both side walls and the front wall, so every ledge over a channel wall is a short bridge.
-  - On top, two rails have 45 deg undercut lips that capture the puck flange. The rails narrow toward the front at the same 2 deg as the flange.
-  - The front is closed by a 5 mm wall with a 4.5 mm clearance hole for the thumbscrew.
-  - 3 M4 heat-set inserts (5.6 x 8.5 mm) in the spigot sides take the channel screws. The skirts have 8 mm teardrop holes over them, so the screw heads sit on the channel wall.
-  - The 16 x 9 mm cable passage and zip-tie tunnels are kept. A 9 mm wide, 5 mm deep groove runs from the rear edge into the passage, so the cables lie below the dock top while the puck slides in.
+  - The plate is the clamped strip. It is y +-30 (60 mm wide) over x -37.5..31, with r4 corners.
+  - Both long top edges have a 45 deg × 3 mm bevel (`PuckBevelL/R`). The dock's fixed lip bears on one bevel and the jaw nose on the other.
+  - The bottom perimeter has a 0.5 mm chamfer (elephant foot).
+  - The old M3 mount holes are filled. The rear-right cable notch stays.
+  - The bearing cap screws are the servo kit's M2×6 self-tappers, in Ø1.6 pilots (`CapPilot*`, parameter `capPilotD`).
+  - The plate under the pan servo is cut away (`ServoOpen*`).
+- **Dock** (`red_crash_dock`): goes on the goBILDA 48x48 tower channel. It is 74.5 mm long (x -37.5..37) and 77 mm wide including the lever (y -36.1..+41.1). It reaches from z -39 to +10.6 (the channel top is z -15).
+  - **Spigot and skirts.** A spigot fits inside the channel. Skirts wrap the outside of both side walls and the front wall. The dock now reaches 24 mm down the channel (it was 20).
+  - **Fixed side (robot right, -y).** From the inside out:
+    - the 45 deg lip, which hangs over the puck bevel
+    - a 1 mm slot
+    - a 1.9 mm thick, full-length spring wall carrying the lip
+    - a 1 mm slot
+    - a 3 mm outer wall
+    The slots go down to z -21.2 with r0.49 bottoms, as in the test.
+  - **Jaw side (robot left, +y).**
+    - A 20.2 mm wide jaw sits centered at x 0 between two 4 mm ears.
+    - It turns on a Ø5 pin through its Ø5.7 bore. The pin axis is at y 35.62, z 5.07.
+    - The jaw has a hub, a nose arm with an r1.5 nose, and a lever that hangs 44 mm down the outside of the dock to the bed.
+    - The ear underside is cut at 45 deg (the test's ear cutout), so the lever can swing out.
+  - **Front stop.** A wall at x 31.3..37 is the front stop. The puck front (x 31) comes to rest 0.3 mm from it.
+  - **Inserts.** 3 M4 heat-set inserts (5.6 × 8.5 mm) in the spigot sides take the channel screws:
+    - FL (x +16) and BL (x -16) on the jaw side, at the 8 mm-below-top hole row (z -23)
+    - FR (x +16) on the fixed side, at the 16 mm row (z -31), so its counterbore passes under the spring wall's root
+    Each has an 8 mm teardrop counterbore through the skirt or the fixed-side block, so the screw head sits on the channel wall.
+  - **Kept:** the 16 × 9 mm cable passage, the zip-tie tunnels and the rear cable entry groove.
 - **Desk stand** (`red_crash_stand_column` + `red_crash_stand_foot`): the same dock on a column with a foot, at the same head height as on the robot.
-  - The column side walls are now 2.5 mm (outer +-24 mm, like the goBILDA channel), so the dock skirts fit over them. The foot grooves were narrowed to match.
+  - The column has a new Ø4.4 hole at the front-right, 16 mm below its top (x 16, z -31), for the moved FR screw. If you already printed a column, drill that one hole instead of reprinting.
+  - The foot is unchanged.
+
+## Lengthwise location
+
+The puck slides in from the rear until it reaches the front stop, so forward is positive.
+Nothing positive holds it rearward. That is the clamp's friction: the jaw nose and the fixed lip press the bevels down and inward with the strip-4 preload.
+
+This keeps the puck a plain plate with no tiny features, and it can still go in either way (slide from the rear, or tilt in under the fixed lip). If it ever walks backward, a rear stop is a small addition.
 
 ## Mounting the head
 
-1. Feed the cables down through the dock's cable passage first.
-2. Set the puck on the dock behind it, with the cables in the rear groove. Slide the puck in from the REAR.
-3. It slides freely until it is about 6 mm from home, then the taper starts to take up the play.
-4. Screw the M4 x 16 thumbscrew through the front wall into the puck's insert and tighten. It pulls the puck forward into the taper. The taper centres it sideways, the 45 deg lips press it down onto the dock, and the screw holds it forward.
+1. Fit the 3 inserts in the dock spigot through the skirt counterbores, with the iron through the 8 mm hole.
+2. Set the dock on the tower channel.
+   - The jaw side (lever) goes to the robot's LEFT.
+   - Fit 3 × M4 × 10 screws through the counterbores and the channel holes into the inserts: two in the upper row on the left, one in the lower row on the right front.
+3. Feed the cables down through the dock's cable passage. Lay them in the rear groove.
+4. Open the lever: pull its bottom end out, away from the dock (about 40 deg).
+5. Slide the puck in from the REAR, under the fixed lip, until it touches the front stop. Or tilt it in under the fixed lip and lower the jaw side.
+6. Push the lever back against the dock. It goes over center (about 12 deg before closed) and snaps onto its stop, and the puck is clamped.
 
-With the screw out the puck is still captive: it can only slide out the rear.
+To remove, pull the lever out and lift or slide the puck out.
 
 ## Hardware (metric)
 
-- 1 x M4 x 16 thumbscrew (puck to dock)
-- 4 x M4 heat-set inserts, M4 x 8.1 type (1 in the puck front, 3 in the dock spigot)
-- 3 x M4 x 10 screws, socket or button head (dock to channel through the channel's 4 mm holes; M4 x 8 also works but engages only 5.4 mm). The stand uses the same 3.
+- 4 × M2 × 6 self-tapping screws from the servo kit (bearing cap to puck)
+- 3 × M4 heat-set inserts, M4 × 8.1 type (dock spigot)
+- 3 × M4 × 10 screws, socket or button head (dock to channel). The stand uses the same 3.
 
-Fit the inserts before mounting: the puck's goes in from the front face, the dock's from the spigot sides.
+The thumbscrew and the puck insert are no longer used.
 
-## Print orientation (no supports)
+## Print orientation and settings (no supports)
 
-- **Dock:** upright, spigot down (as exported).
-  - Every downward face is either 45 deg (the lips, the teardrop holes, the bottom chamfers) or a short bridge: 2.8 mm over the channel walls, 2.7 mm wall reliefs, 2 mm tie-tunnel roofs, and hole tops of 4.5 and 5.6 mm.
-- **Puck:** plate down (as exported). The flange chamfer faces up.
-- **Column:** on its front face. **Foot:** flat side down.
+- **Dock with jaw:** one print, upright, spigot down.
+  - The jaw prints in place on the pin, lever standing on the bed, exactly as test piece 3 printed.
+  - `red_crash_dock.stl` / `.3mf` hold both as one object at z 0.
+  - PLA, 0.2 mm layers, 3 walls or more, no supports. Keep the jaw/ear gaps (0.4 mm) and the bore gap (0.35 mm) free: don't use a seam or "fuzzy skin" setting that fills them.
+  - After printing, work the lever a few times to free it.
+- **Puck:** plate down (as exported). The bevels face up.
+- **Column:** on its front face (as exported). **Foot:** flat side down (unchanged file).
+
+Downward faces in the dock print are either 45 deg or short bridges:
+- 45 deg: the lips, the ear cutouts, the teardrops, the bed chamfers
+- bridges: 2.8 mm over the channel walls, the 2 mm tie-tunnel roofs and the side wall reliefs
+- hole tops: Ø5.6 insert holes and the Ø5 pin
+- the jaw's bore top and the nose underside, as in the test
 
 ## Tuning parameters
 
 | Parameter | Value | What it does |
 |---|---|---|
-| `taper` | 2 deg | Taper per side of the rails and flange. |
-| `dtClr` | 0.2 mm | Side play per side at the start of screw travel. That point is `dtClr / tan(taper)` = 5.7 mm behind home. Also the gap at the flange's vertical face. |
-| `wedgeFit` | 0 mm | Extra side gap at the 45 deg wedge faces. Raise it if a test print wedges short of home: 0.1 mm moves the wedge point about 2.9 mm forward. |
-| `insD`, `insL` | 5.6 / 8.5 mm | Heat-set insert hole diameter and depth (all 4 inserts). |
+| `clampExtra` | 0 mm | Extra clamp: moves the ears, pin and jaw inward. 0 = test strip 4. Each +0.15 mm = one test strip tighter, negative = looser. |
+| `springT` | 1.9 mm | Spring wall thickness. The test used 2.5 mm over 29 mm. Over this 74.5 mm wall, 1.9 mm gives about the same total stiffness. Raise it for a stiffer clamp. |
+| `insD`, `insL` | 5.6 / 8.5 mm | Heat-set insert hole diameter and depth. |
 | `fit` | 0.15 mm | Spigot-to-channel clearance per side. |
-| `dtFront`, `dockY`, `lipTop`, `scrZ`, `scrClr`, `fwGap`, `fwT` | | Flange width, dock width, rail height, screw height, clearance hole, front gap and wall thickness. |
+| `fwGap`, `fwT` | 0.3 / 5.7 mm | Gap from the puck front to the stop wall, and the stop wall thickness. |
 
 ## Checks (all passed)
 
-- **Head position unchanged.** Puck bbox x -37.5..31, z -7..53, as before; only y grew, from +-25 to +-29.39, because of the flange. The pan-tilt Base, bearing cap and pan servo bboxes are unchanged.
-- **Interference:** 0 overlaps between dock, puck, channel, the pan-tilt bodies, the stand column and foot, and the stand's dock and puck copies. The OAK-D mesh can't be checked; it is far above.
-- **Wedge.** In the home position the 45 deg faces touch (gap 0) and the vertical-face gap is 0.20 mm. With the puck 5.73 mm back, the 45 deg gap is 0.141 mm (0.20 mm sideways) and the vertical gap is 0.40 mm.
-- **Captive.** The puck slides out the rear with no contact at 5.7, 20, 40, 60 and 75 mm back. At the start of travel, lifting it 0.5 mm or moving it 0.6 mm sideways runs into the lips.
+- **Head position unchanged.**
+  - Puck bbox x -37.5..31, z -7..53, as before; y is +-30.
+  - The pan-tilt Base, bearing cap, pan hub and servo bodies are untouched.
+- **Clamp interference matches strip 4.** Lip overlap with the puck bevel: 0.818 mm at dead center (12 deg open) and 0.622 mm at the closed stop.
+- **Jaw travel.** The jaw rotated about the pin to 0, 6, 12, 24, 36, 48 and 60 deg never touches the dock.
+  - It touches the puck only at the nose, up to 24 deg: 19.6 / 28.9 / 31.6 / 12.6 mm³ at 0 / 6 / 12 / 24 deg. That is the clamp.
+  - It is clear of the puck from 36 deg.
+- **Interference.**
+  - No overlaps between dock, jaw, puck, channel, the stand column and foot, the stand's dock and puck copies, and the pan-tilt bodies, apart from the intended jaw nose on the puck.
+  - Two overlaps were already there in the pan-tilt reference model (tilt strap with servo, OAK-D with yoke).
+  - Puck vs Base couldn't be computed (kernel), and is intended: the Base is the puck's source.
 - **Walls.**
-  - Puck insert: 2.7 sides, 2.2 top, 3.2 bottom.
-  - Dock inserts: 2.56 to the spigot front, 5.2 / 9.2 above / below.
-  - Skirts: 8.35. Lip: 4.0 tall at its tip. Rail wall: 3.05 to 5.3, and 2.1 inside the rear corner round.
-- **Thumbscrew M4 x 16.** Stack: 5 mm wall, 1 mm gap, insert at the puck front face.
-  - Home: 10.0 mm engaged, so the full 8.1 mm insert plus 1.9 mm. The tip ends at x 21, 1.5 mm short of the relief's end.
-  - Start of travel (5.7 mm back): 4.3 mm engaged.
-- **Overhang** (45 deg, +Z, print orientations).
-  - Dock: 9 faces, all short bridges ≤ 2.8 mm or hole tops ≤ 5.6 mm. The lips (45.0 deg) are not flagged.
-  - Puck: insert and relief hole tops (5.6 / 4.5 mm), plus 8 small faces and 22 unmeasured spline faces that are all on the original pan-tilt Base and appear there the same way.
-- **Rebuild:** taper 1.5 / 2.5, dtClr 0.1 / 0.3, insD 5.4 / 6.0, and wedgeFit 0.1 / fit 0.25 / headBase 200 all rebuild with no errors.
+  - Inserts FL/BL: 2.56 mm to the spigot front, 5.2 mm above, 13.2 mm below.
+  - Insert FR: 2.55 mm to the spigot front, 5.2 mm to the bed.
+  - FR teardrop top: 3.9 mm below the spring-slot roots.
+  - FL/BL teardrops: 2.1 mm below the ear cutouts.
+- **Overhang** (45 deg, +Z, print orientations): only the bridges and hole tops listed above.
+- **Rebuild:** these all rebuild with no errors:
+  - springT 1.6 / 2.2 / 2.5
+  - clampExtra 0.15 / 0.3
+  - fit 0.1 / 0.25
+  - headBase 200
+  - insD 5.4
 
 ## Images
 
 - `images/robot_head_on_dock.png`: the pan-tilt on the dock on the tower channel
-- `images/dovetail_section_front.png`: section at x 0 seen from the front: flange in the dovetail, skirts over the channel walls
-- `images/dovetail_section_wedged.png`: close-up of one lip in the home position
-- `images/front_screw_section.png`: section at y 0: front wall, gap, insert boss and relief
-- `images/dock_underside.png`, `images/dock_rails_from_rear.png`, `images/dock_on_channel.png`, `images/puck_underside.png`
+- `images/lever_dock_iso.png`: the dock with its lever
+- `images/lever_section_x0.png`: section at x 0, seen from the rear: lever, jaw and nose on the left, puck, fixed lip and spring wall on the right
+- Older images (`dovetail_*`, `front_screw_section.png`) show the previous dovetail design.

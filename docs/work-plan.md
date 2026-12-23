@@ -54,11 +54,11 @@ Decided Dec 15: the pan-tilt moves from the LewanSoul servos on the BusLinker to
 
 - [x] 3D model of the base: goBILDA's STEP file for the BeeLine chassis kit with red-crash's two motors and 120 mm wheels, in [cad/base/](../cad/base/), and a URDF with meshes in red-crash's `red_crash_description` package (`ros2 launch red_crash_description view.launch.py`). The top of the frame rails is 86 mm above the floor, and the top of the 5 mm plywood deck 91 mm. Wheels, motors, both cross members and the deck confirmed against the robot.
 - [ ] Add what's been built onto red-crash since the kit to the base model (electronics, battery, camera mount; the plywood deck and the control tower are in), so the model matches the robot.
-- [ ] Decide: keep two-wheel drive or move to omni wheels.
+- [x] Wheels: keep them as they are (decided Dec 23).
 - [ ] Wheel odometry calibration: wheel diameter and track width, from a 360° spin and a 2 m straight run. Fuse the OAK-D IMU for heading.
 - [ ] Check that the drive stops on its own when commands stop.
 - [ ] Power for the Orange Pi and RoboClaw from the 3S pack.
-- [ ] Arm mount: start from the base model (frame rails 86 mm above the floor, plywood deck top 91 mm). The plywood deck predates Brian's CNC and 3D printer, so the arm and camera will likely get 3D-printed adapters straight to the goBILDA frame. Spot (decided Dec 16): off to one side, the left for now, so the camera's view ahead stays clear. The robot drives up so the can sits in the gap between the front beams, close to both the camera and the arm. Design and print the plate, and check the floor, carry and over-the-rim poses.
+- [ ] Arm mount: start from the base model (frame rails 86 mm above the floor, plywood deck top 91 mm). The plywood deck predates Brian's CNC and 3D printer, so the arm and camera will likely get 3D-printed adapters straight to the goBILDA frame. Spot (decided Dec 16, refined Dec 23): the left side, on a printed plate and pedestal on the left rail, over the left front wheel. The arm grabs cans from the side **in front of** the front beams, about 170 mm ahead of the front wheels, not in the gap. Layout and clearance study: [cad/layout/README.md](../cad/layout/README.md#option-d-arm-over-the-left-front-wheel-side-grasp-in-front-of-the-robot-2026-12-23). Floor, carry, stow and over-the-rim poses are checked in the layout. Next: design and print the dock.
 - [ ] Wire the arm's 12 V from the fused pack, and nerd-servo-buddy's USB to the Orange Pi with a fixed device name.
 - [ ] Take the lidar out of the red-crash README and udev rules, since there isn't one.
 
@@ -121,7 +121,6 @@ Decided Dec 15: the pan-tilt moves from the LewanSoul servos on the BusLinker to
 
 All yours; details in [system-design.md](system-design.md#open-questions).
 
-- Base: two-wheel drive or omni wheels
 - How to find the trash can
 - Wrist camera and ToF sensors, after the first single-can tests
 - Arena surface (the club's call, Jan 9)

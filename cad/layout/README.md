@@ -148,6 +148,42 @@ Design file: `red_crash_layout.sc` (SolidCraft).
 3. **Carrying a can back over the deck.** The tuck pose itself is fine, but swinging past the head is tight, 2.6 mm at best with the head nose-up. Park the head nose-up during the swing and plan the path, or carry the can outboard.
 4. **The pumpkin** should sit about 150 mm above the tilt axis (or higher) as a hollow shell around the camera. At 100 mm it hits the arm.
 
+## Option (d): arm over the left front wheel, side grasp in front of the robot (2026-12-23)
+
+Brian picked option (d): grab cans **in front of the front beams**, not in the gap. The arm may sit on the left side channel above the left front wheel, and should take as little of the center as possible. The wheels stay as they are.
+
+Scripts: `arm_study/` (URDF FK of every link, IK from `so_arm_bringup`, clearances from the full-resolution URDF meshes against boxes and cylinders for the frame, wheels, camera dock and a conservative cylinder around the pan-tilt's whole sweep, r 75 mm, z 250–445). Arm meshes in the model: `ArmD_*` (`work/d_*_lite.stl`). Placeholders: `ArmDockD_plate_placeholder`, `ArmDockD_pedestal_placeholder`, `CanD_front_0_-520`, `BinD_D250_H300`, `CanD_held_over_bin`. The old option's bodies are still in the file; hide them for pictures.
+
+**Mount (chosen from 30 mounts scanned).**
+- SO-101 `base_link` at **(192, −250, 140)**, turned 180° (arm's zero points inward, −X). Pan axis at (153, −250).
+- Base footprint x 127.4–223, y −305.5 to −194.5, underside z 137.6. The outer edge stays inside the wheels' outer face (x 225), and the inner edge is 4.6 mm inboard of the rail's inner face (x 132). A custom base that drops the stock base's tail would remove that.
+- Under it: a ~6.6 mm plate (z 131–137.6) over the rail and the wheel, at least 9 mm above the tread, on a 45 mm pedestal on the rail top (z 86–131, y −305.5 to −216, stopping at the deck edge).
+- Other facings (−45°, −60°, −90°, −120°) reach about the same cans but push the base inward to x 110–115. Lower is better for reach, but 140 is about the lowest that clears the wheel with a plate under the base.
+
+**Side grasp at mid-height (TCP z 61, approach 0–40° down, gripper fully open, plus a pre-grasp 60 mm back).**
+- Reach map, clearance ≥ 5 mm to everything (the can itself excluded for the gripper):
+
+![side grasp](images/d_side_grasp_front.png)
+
+- **Nominal can spot: (0, −520)**, straight ahead of the robot's center, 172 mm in front of the front wheels (−348). Every spot in a **±60 mm square** around it works with ≥ 10 mm clearance (tightest 28 mm at the nominal spot: the open gripper over the floor).
+- Reachable band: about 120–250 mm in front of the wheels, x −150 to +140. Cans closer than about 190 mm to the pan axis are out of reach, as before.
+- **Camera view**, lens at (0, −225, 415) looking 50° down: before the grasp the arm hides at most 15% of the can's visible surface (0% from x −60). At the grasp the gripper covers about 20%.
+
+**Lift, carry, bin, stow.**
+- Lift 100 mm straight up: clear by ≥ 50 mm.
+- **Carry** holding a can (pan 90, lift −70, elbow 83, wrist 0): the can upright at (128, −9, 256) over the left rail. Everything stays inside the robot's outline, at most 334 mm tall, ≥ 34 mm clear.
+- **Stow** without a can (pan 100, lift −70, elbow 83, wrist 30): the arm folds back along the left rail, x 103–223, y −348 to +10, up to 334 mm, ≥ 42 mm clear.
+
+![stow, top view](images/d_stow_top.png)
+
+- **Bin drop**, the robot stopped with the bin 15 mm ahead of its front wheels. The held can is upright, its bottom ≥ 10 mm above the rim and its center ≥ 45 mm inside the rim. Works with ≥ 50 mm clearance for bins **200, 250 and 300 mm across, 250 or 300 mm tall** (best with the bin's center about 75 mm right of the robot's center for the 250 mm bin).
+
+![bin drop](images/d_bin_drop.png)
+
+**Final mount (Dec 23):** the printed plate came out 11 mm thick to hold the base's M4 inserts, so `base_link` is at **(192, −250, 143.4)**. The nominal spot and its ±60 mm window are unchanged at that height (28 mm clearance at the nominal spot). Parts: [cad/arm_mount/](../arm_mount/README.md).
+
+**Not checked yet:** paths between the poses (only end poses and the pre-grasp), the pumpkin with this layout, the arm's reaction load on the plate and pedestal, and the held can's 25 mm shift as the jaw closes.
+
 ## Screenshots
 
 - `images/side_grasp_left_beam.png`: side grasp of the can at x −70 from the left beam, with the head aimed at it.
