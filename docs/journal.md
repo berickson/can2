@@ -197,3 +197,12 @@ The fit check turned up one clash: in the kit's layout, the new mounts land on t
 ![arm over the left front wheel, side grasp](../cad/layout/images/d_side_grasp_front.png)
 
 **The arm mount, printable.** Brian chose a fixed mount for today (quick release later), the stock SO-101 base, and heat-set inserts between the pedestal and the plate. The AI drew two printed parts in [cad/arm_mount/](../cad/arm_mount/README.md). A pedestal locates on the left rail by two rings in its Ø14 holes and bolts down behind the front axle's pillow block, with the nuts under the rail's top wall where Brian said there's room above the belt. A plate takes the arm's base on four inserts and sits on the pedestal on two pins. A lip down the pedestal's inner face carries two screws into inserts, reachable from the front of the robot, so the arm comes off without unbolting the pedestal. The plate clears the wheel tread by 8 mm. Screws that came up from underneath were dropped, because the front axle's pillow block sits in the way inside the channel.
+
+**Arm mount, revised after review.** Brian questioned four things about the first plate:
+
+- The rib sticking out toward the wheel.
+- A perimeter fillet that thinned the plate where the lip hung off it.
+- Plain (not countersunk) screw holes.
+- No self-registration.
+
+The plate now has a 12 mm skirt that slides down over the pedestal with 0.15 mm a side (the `skirtClr` parameter), so the arm drops on in exactly one place. The skirt also takes over the stiffening the rib did. The inner skirt wall is flush with the plate, so there's no weak joint, and it carries two countersunk M4 flat heads into the pedestal's inserts. The rib and the pins are gone. The skirt clears the tire by 3.85 mm.
